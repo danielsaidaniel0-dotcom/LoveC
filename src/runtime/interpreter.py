@@ -1,4 +1,3 @@
-
 from src.runtime.environment import Environment
 
 
@@ -13,7 +12,6 @@ class Interpreter:
         self.environment = Environment()
 
     def run(self, program):
-        # Register functions before execution.
         for declaration in program["body"]:
             kind = declaration["type"]
 
@@ -63,7 +61,10 @@ class Interpreter:
             )
 
         try:
-            self.execute_body(function["body"], environment)
+            self.execute_body(
+                function["body"],
+                environment
+            )
         except ReturnSignal as result:
             return result.value
 
@@ -110,7 +111,6 @@ class Interpreter:
                 self.evaluate(argument, environment)
                 for argument in statement["arguments"]
             ]
-
             print(*values)
 
         elif kind == "ExpressionStatement":
@@ -129,7 +129,6 @@ class Interpreter:
             condition = self.evaluate(
                 statement["condition"], environment
             )
-
             self.require_boolean(condition, "if condition")
 
             if condition:
@@ -146,7 +145,6 @@ class Interpreter:
                 condition = self.evaluate(
                     statement["condition"], environment
                 )
-
                 self.require_boolean(condition, "while condition")
 
                 if not condition:
@@ -158,7 +156,6 @@ class Interpreter:
 
         elif kind == "ForStatement":
             loop_environment = Environment(environment)
-
             initializer = statement["initializer"]
 
             if initializer is not None:
@@ -167,9 +164,7 @@ class Interpreter:
                         initializer, loop_environment
                     )
                 else:
-                    self.evaluate(
-                        initializer, loop_environment
-                    )
+                    self.evaluate(initializer, loop_environment)
 
             while True:
                 condition = statement["condition"]
@@ -178,7 +173,6 @@ class Interpreter:
                     result = self.evaluate(
                         condition, loop_environment
                     )
-
                     self.require_boolean(result, "for condition")
 
                     if not result:
@@ -200,9 +194,18 @@ class Interpreter:
 
     @staticmethod
     def require_boolean(value, context):
-        if not isinstance(value, bool):
+        if type(value) is not bool:
             raise RuntimeError(
-                f"{context} must evaluate to a boolean"
+                f"{context} must evaluate to a boolean, "
+                f"got {Environment.value_type(value)}"
+            )
+
+    @staticmethod
+    def require_number(value, context):
+        if type(value) not in (int, float):
+            raise RuntimeError(
+                f"{context} requires a number, "
+                f"got {Environment.value_type(value)}"
             )
 
     def evaluate(self, expression, environment):
@@ -212,11 +215,16 @@ class Interpreter:
             value = expression["value"]
 
             if expression.get("literal_type") == "number":
-                return (
-                    float(value)
-                    if "." in value
-                    else int(value)
-                )
+                try:
+                    return (
+                        float(value)
+                        if "." in value
+                        else int(value)
+                    )
+                except ValueError:
+                    raise RuntimeError(
+                        f"Invalid numeric literal '{value}'"
+                    ) from None
 
             return value
 
@@ -230,7 +238,6 @@ class Interpreter:
             value = self.evaluate(
                 expression["value"], environment
             )
-
             return environment.assign(
                 expression["name"], value
             )
@@ -239,18 +246,15 @@ class Interpreter:
             value = self.evaluate(
                 expression["operand"], environment
             )
-
             operator = expression["operator"]
 
             if operator == "!":
                 self.require_boolean(value, "Logical NOT")
                 return not value
 
-            if operator == "-":
-                return -value
-
-            if operator == "+":
-                return +value
+            if operator in ("+", "-"):
+                self.require_number(value, "Unary operator")
+                return +value if operator == "+" else -value
 
             raise RuntimeError(
                 f"Unknown unary operator: {operator}"
@@ -262,10 +266,8 @@ class Interpreter:
             left = self.evaluate(
                 expression["left"], environment
             )
-
             self.require_boolean(left, "Logical operand")
 
-            # Short-circuit evaluation.
             if operator == "&&":
                 if not left:
                     return False
@@ -273,7 +275,6 @@ class Interpreter:
                 right = self.evaluate(
                     expression["right"], environment
                 )
-
                 self.require_boolean(right, "Logical operand")
                 return right
 
@@ -284,7 +285,6 @@ class Interpreter:
                 right = self.evaluate(
                     expression["right"], environment
                 )
-
                 self.require_boolean(right, "Logical operand")
                 return right
 
@@ -296,28 +296,54 @@ class Interpreter:
             left = self.evaluate(
                 expression["left"], environment
             )
-
             right = self.evaluate(
                 expression["right"], environment
             )
-
             operator = expression["operator"]
 
-            operations = {
-                "+": lambda: left + right,
-                "-": lambda: left - right,
-                "*": lambda: left * right,
-                "/": lambda: left / right,
-                "%": lambda: left % right,
-                "==": lambda: left == right,
-                "!=": lambda: left != right,
-                ">": lambda: left > right,
-                "<": lambda: left < right,
-                ">=": lambda: left >= right,
-                "<=": lambda: left <= right,
-            }
+            if operator in ("+", "-", "*", "/", "%"):
+                if operator == "+" and isinstance(left, str) and isinstance(right, str):
+                    return left + right
 
-            if operator not in operations:
+                self.require_number(left, operator)
+                self.require_number(right, operator)
+
+                operations = {
+                    "+": lambda: left + right,
+                    "-": lambda: left - right,
+                    "*": lambda: left * right,
+                    "/": lambda: left / right,
+                    "%": lambda: left % right,
+                }
+
+            elif operator in ("==", "!="):
+                operations = {
+                    "==": lambda: left == right,
+                    "!=": lambda: left != right,
+                }
+
+            elif operator in (">", "<", ">=", "<="):
+                if type(left) is not type(right):
+                    raise RuntimeError(
+                        f"Cannot compare "
+                        f"{Environment.value_type(left)} "
+                        f"with {Environment.value_type(right)}"
+                    )
+
+                if type(left) not in (int, float, str):
+                    raise RuntimeError(
+                        f"Operator '{operator}' does not support "
+                        f"{Environment.value_type(left)}"
+                    )
+
+                operations = {
+                    ">": lambda: left > right,
+                    "<": lambda: left < right,
+                    ">=": lambda: left >= right,
+                    "<=": lambda: left <= right,
+                }
+
+            else:
                 raise RuntimeError(
                     f"Unknown operator: {operator}"
                 )
@@ -328,7 +354,7 @@ class Interpreter:
                 raise RuntimeError(
                     "Division or modulo by zero"
                 ) from None
-            except TypeError as error:
+            except (TypeError, ValueError) as error:
                 raise RuntimeError(
                     f"Invalid operands for '{operator}': {error}"
                 ) from None
