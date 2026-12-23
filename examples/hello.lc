@@ -1,0 +1,18 @@
+
+lovefn add(int a, int b)
+{
+    int result = a + b;
+    lovereturn result;
+}
+
+lovefn main()
+{
+    int score = add(10, 5);
+
+    score = score + 5;
+
+    loveprint("Hello from LoveC!");
+    loveprint("Score:", score);
+
+    lovereturn 0;
+}

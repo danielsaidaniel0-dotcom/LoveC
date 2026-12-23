@@ -1,0 +1,127 @@
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.position = 0
+
+    def current(self):
+        if self.position >= len(self.tokens):
+            return None
+        return self.tokens[self.position]
+
+    def advance(self):
+        token = self.current()
+
+        if token is not None:
+            self.position += 1
+
+        return token
+
+    def expect(self, token_type, value=None):
+        token = self.current()
+
+        if token is None or token.type == "EOF":
+            raise SyntaxError(
+                f"Expected {token_type}, got end of file"
+            )
+
+        if token.type != token_type:
+            raise SyntaxError(
+                f"Expected {token_type}, got {token.type} "
+                f"at line {token.line}, column {token.column}"
+            )
+
+        if value is not None and token.value != value:
+            raise SyntaxError(
+                f"Expected {value}, got {token.value} "
+                f"at line {token.line}, column {token.column}"
+            )
+
+        return self.advance()
+
+    def parse(self):
+        program = []
+
+        while self.current() is not None:
+            token = self.current()
+
+            if token.type == "EOF":
+                break
+
+            if token.type == "IMPORT":
+                program.append(self.parse_import())
+
+            elif token.type == "FUNCTION":
+                program.append(self.parse_function())
+
+            elif token.type == "IDENTIFIER":
+                program.append(self.parse_function_call())
+
+            else:
+                raise SyntaxError(
+                    f"Unexpected token {token.value} "
+                    f"at line {token.line}, column {token.column}"
+                )
+
+        return {
+            "type": "Program",
+            "body": program
+        }
+
+    def parse_import(self):
+        self.expect("IMPORT")
+
+        module = self.expect("STRING")
+
+        self.expect("SYMBOL", ";")
+
+        return {
+            "type": "ImportDeclaration",
+            "module": module.value
+        }
+
+    def parse_function(self):
+        self.expect("FUNCTION")
+
+        name = self.expect("IDENTIFIER")
+
+        self.expect("SYMBOL", "(")
+        self.expect("SYMBOL", ")")
+
+        self.expect("SYMBOL", "{")
+
+        body = []
+
+        while self.current() is not None:
+            token = self.current()
+
+            if token.type == "EOF":
+                raise SyntaxError(
+                    "Expected '}', got end of file"
+                )
+
+            if token.type == "SYMBOL" and token.value == "}":
+                break
+
+            body.append(self.advance().value)
+
+        self.expect("SYMBOL", "}")
+
+        return {
+            "type": "FunctionDeclaration",
+            "name": name.value,
+            "body": body
+        }
+
+    def parse_function_call(self):
+        name = self.expect("IDENTIFIER")
+
+        self.expect("SYMBOL", "(")
+        self.expect("SYMBOL", ")")
+
+        self.expect("SYMBOL", ";")
+
+        return {
+            "type": "FunctionCall",
+            "name": name.value
+        }

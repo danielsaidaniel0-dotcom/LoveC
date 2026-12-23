@@ -1,0 +1,12 @@
+lovefn main()
+{
+    int count = 1;
+
+    while (count <= 5)
+    {
+        loveprint("Count:", count);
+        count = count + 1;
+    }
+
+    lovereturn 0;
+}

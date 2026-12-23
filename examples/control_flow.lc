@@ -1,0 +1,20 @@
+lovefn main()
+{
+    int score = 85;
+    bool passed = true;
+
+    if (score >= 90)
+    {
+        loveprint("Grade A");
+    }
+    else if (score >= 80 && passed)
+    {
+        loveprint("Grade B");
+    }
+    else
+    {
+        loveprint("Needs improvement");
+    }
+
+    lovereturn 0;
+}
