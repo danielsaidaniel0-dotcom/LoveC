@@ -4,3 +4,17 @@ __pycache__/
 .venv/
 venv/
 *.backup
+
+# Native compiler build files
+compiler/build/
+*.lovec.ll
+
+# Generated native executables
+/comparisons
+/hello
+/math
+/precedence
+
+# Python cache
+__pycache__/
+*.pyc

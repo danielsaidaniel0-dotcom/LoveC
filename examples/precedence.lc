@@ -1,0 +1,6 @@
+lovefn main()
+{
+    int result = 10 + 5 * 2;
+    loveprint(result);
+    lovereturn 0;
+}

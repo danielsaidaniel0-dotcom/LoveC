@@ -1,0 +1,6 @@
+lovefn main()
+{
+    int score = 100;
+    loveprint(score);
+    lovereturn 0;
+}
