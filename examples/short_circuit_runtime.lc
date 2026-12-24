@@ -1,0 +1,15 @@
+lovefn main()
+{
+    loveif (1 == 1 || 1 / 0 == 0)
+    {
+        loveprint(500);
+    }
+
+    loveif (1 == 2 && 1 / 0 == 0)
+    {
+        loveprint(600);
+    }
+
+    loveprint(700);
+    lovereturn 0;
+}

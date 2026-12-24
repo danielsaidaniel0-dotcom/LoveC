@@ -1,0 +1,18 @@
+lovefn main()
+{
+    int count = 1;
+
+    lovewhile (count <= 10)
+    {
+        loveif (count == 4)
+        {
+            lovebreak;
+        }
+
+        loveprint(count);
+        count = count + 1;
+    }
+
+    loveprint(99);
+    lovereturn 0;
+}

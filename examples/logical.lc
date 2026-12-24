@@ -3,12 +3,12 @@ lovefn main()
     bool online = true;
     bool busy = false;
 
-    if (online && !busy)
+    loveif (online && !busy)
     {
         loveprint("Ready!");
     }
 
-    if (online || busy)
+    loveif (online || busy)
     {
         loveprint("At least one condition is true");
     }

@@ -1,0 +1,18 @@
+lovefn main()
+{
+    bool online = true;
+    bool busy = false;
+
+    loveprint(online);
+    loveprint(busy);
+
+    busy = true;
+    loveprint(busy);
+
+    loveif (online && busy)
+    {
+        loveprint("Both conditions are true");
+    }
+
+    lovereturn 0;
+}

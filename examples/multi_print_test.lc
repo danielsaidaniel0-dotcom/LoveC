@@ -1,0 +1,13 @@
+lovefn main()
+{
+    int score = 15;
+    bool passed = true;
+    string name = "LoveC";
+
+    loveprint("Name:", name);
+    loveprint("Score:", score);
+    loveprint("Passed:", passed);
+    loveprint("Mixed:", name, score, passed);
+
+    lovereturn 0;
+}

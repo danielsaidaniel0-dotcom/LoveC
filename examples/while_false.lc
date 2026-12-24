@@ -1,0 +1,13 @@
+lovefn main()
+{
+    int count = 10;
+
+    lovewhile (count < 5)
+    {
+        loveprint(count);
+        count = count + 1;
+    }
+
+    loveprint(99);
+    lovereturn 0;
+}

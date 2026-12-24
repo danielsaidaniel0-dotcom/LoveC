@@ -2,9 +2,9 @@ lovefn main()
 {
     int count = 1;
 
-    while (count <= 5)
+    lovewhile (count <= 5)
     {
-        loveprint("Count:", count);
+        loveprint(count);
         count = count + 1;
     }
 

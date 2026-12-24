@@ -3,15 +3,15 @@ lovefn main()
     int score = 85;
     bool passed = true;
 
-    if (score >= 90)
+    loveif (score >= 90)
     {
         loveprint("Grade A");
     }
-    else if (score >= 80 && passed)
+    loveelse if (score >= 80 && passed)
     {
         loveprint("Grade B");
     }
-    else
+    loveelse
     {
         loveprint("Needs improvement");
     }

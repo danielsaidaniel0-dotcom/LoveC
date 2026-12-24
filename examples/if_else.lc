@@ -1,0 +1,15 @@
+lovefn main()
+{
+    int score = 20;
+
+    loveif (score >= 50)
+    {
+        loveprint(1);
+    }
+    loveelse
+    {
+        loveprint(0);
+    }
+
+    lovereturn 0;
+}

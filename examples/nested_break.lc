@@ -1,0 +1,24 @@
+lovefn main()
+{
+    int outer = 1;
+
+    lovewhile (outer <= 2)
+    {
+        int inner = 1;
+
+        lovewhile (inner <= 5)
+        {
+            loveif (inner == 3)
+            {
+                lovebreak;
+            }
+
+            loveprint(inner);
+            inner = inner + 1;
+        }
+
+        outer = outer + 1;
+    }
+
+    lovereturn 0;
+}

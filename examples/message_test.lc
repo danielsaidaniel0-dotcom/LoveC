@@ -1,0 +1,11 @@
+lovefn main()
+{
+    string message = "Welcome to LoveC!";
+
+    lovemessage(message);
+    lovemessage("LoveC Native Compiler");
+
+    loveprint(42);
+
+    lovereturn 0;
+}

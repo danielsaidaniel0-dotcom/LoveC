@@ -1,0 +1,30 @@
+lovefn main()
+{
+    int a = 10;
+    int b = 20;
+
+    loveif (a < b)
+    {
+        loveprint(1);
+    }
+    loveelse
+    {
+        loveprint(0);
+    }
+
+    loveif (a == 10)
+    {
+        loveprint(2);
+    }
+
+    loveif (b != 20)
+    {
+        loveprint(3);
+    }
+    loveelse
+    {
+        loveprint(4);
+    }
+
+    lovereturn 0;
+}

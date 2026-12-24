@@ -1,0 +1,24 @@
+lovefn main()
+{
+    loveif (1 == 1 || 2 == 3)
+    {
+        loveprint(100);
+    }
+
+    loveif (1 == 2 && 3 == 3)
+    {
+        loveprint(200);
+    }
+
+    loveif ((1 == 1 && 2 == 2) || 3 == 4)
+    {
+        loveprint(300);
+    }
+
+    loveif (1 == 1 && 2 == 2 && 3 == 3)
+    {
+        loveprint(400);
+    }
+
+    lovereturn 0;
+}

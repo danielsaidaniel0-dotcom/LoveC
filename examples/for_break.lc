@@ -1,0 +1,12 @@
+lovefn main()
+{
+    lovefor (int i = 1; i <= 10; i = i + 1)
+    {
+        loveif (i == 5)
+        {
+            lovebreak;
+        }
+        loveprint(i);
+    }
+    lovereturn 0;
+}

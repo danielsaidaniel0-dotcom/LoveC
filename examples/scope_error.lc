@@ -1,0 +1,10 @@
+lovefn main()
+{
+    loveif (1 == 1)
+    {
+        int secret = 123;
+    }
+
+    loveprint(secret);
+    lovereturn 0;
+}

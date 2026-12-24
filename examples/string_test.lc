@@ -1,0 +1,19 @@
+lovefn main()
+{
+    string name = "LoveC";
+    string message = "Hello, World!";
+
+    loveprint(name);
+    loveprint(message);
+
+    name = "LoveC Native Compiler";
+    loveprint(name);
+
+    loveprint("A new\nline");
+    loveprint("A \"quoted\" word");
+
+    int number = 42;
+    loveprint(number);
+
+    lovereturn 0;
+}

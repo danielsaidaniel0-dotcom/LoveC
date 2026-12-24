@@ -1,0 +1,18 @@
+lovefn main()
+{
+    int count = 0;
+
+    lovewhile (count < 5)
+    {
+        count = count + 1;
+
+        loveif (count == 3)
+        {
+            lovecontinue;
+        }
+
+        loveprint(count);
+    }
+
+    lovereturn 0;
+}
