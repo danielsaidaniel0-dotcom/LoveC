@@ -1,0 +1,9 @@
+lovefn add(int value, int value)
+{
+    lovereturn value;
+}
+
+lovefn main()
+{
+    lovereturn 0;
+}

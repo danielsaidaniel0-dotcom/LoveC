@@ -1,0 +1,17 @@
+lovefn first()
+{
+    int secret = 123;
+    loveprint("First function");
+}
+
+lovefn second()
+{
+    loveprint(secret);
+}
+
+lovefn main()
+{
+    first();
+    second();
+    lovereturn 0;
+}

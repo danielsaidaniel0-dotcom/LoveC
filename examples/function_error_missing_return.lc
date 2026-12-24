@@ -1,0 +1,9 @@
+lovefn getNumber()
+{
+    lovereturn;
+}
+
+lovefn main()
+{
+    lovereturn 0;
+}

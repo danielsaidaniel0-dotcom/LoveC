@@ -1,0 +1,36 @@
+lovefn main()
+{
+    int result = calculate(10, 20);
+
+    reportResult(result);
+
+    lovereturn 0;
+}
+
+lovefn calculate(int a, int b)
+{
+    int sum = add(a, b);
+
+    lovereturn doubleNumber(sum);
+}
+
+lovefn add(int a, int b)
+{
+    lovereturn a + b;
+}
+
+lovefn doubleNumber(int value)
+{
+    lovereturn value * 2;
+}
+
+lovefn reportResult(int value)
+{
+    loveprint("Final:", value);
+    showStatus();
+}
+
+lovefn showStatus()
+{
+    loveprint("Calculation complete!");
+}

@@ -1,0 +1,27 @@
+lovefn isEven(int n)
+{
+    loveif (n <= 0)
+    {
+        lovereturn 1;
+    }
+
+    lovereturn isOdd(n - 1);
+}
+
+lovefn isOdd(int n)
+{
+    loveif (n <= 0)
+    {
+        lovereturn 0;
+    }
+
+    lovereturn isEven(n - 1);
+}
+
+lovefn main()
+{
+    loveprint("Is 10 even:", isEven(10));
+    loveprint("Is 7 odd:", isOdd(7));
+
+    lovereturn 0;
+}

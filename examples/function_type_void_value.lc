@@ -1,0 +1,10 @@
+lovefn greet()
+{
+    loveprint("Hello");
+}
+
+lovefn main()
+{
+    int result = greet();
+    lovereturn 0;
+}

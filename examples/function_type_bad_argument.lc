@@ -1,0 +1,11 @@
+lovefn calculate(int value)
+{
+    lovereturn value;
+}
+
+lovefn main()
+{
+    bool flag = true;
+    int result = calculate(flag);
+    lovereturn 0;
+}

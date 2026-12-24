@@ -1,0 +1,9 @@
+lovefn broken(int value
+{
+    lovereturn value;
+}
+
+lovefn main()
+{
+    lovereturn 0;
+}

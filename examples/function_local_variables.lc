@@ -1,0 +1,24 @@
+lovefn calculate(int input)
+{
+    int value = input;
+    int multiplier = 3;
+
+    value = value + 5;
+
+    int result = value * multiplier;
+
+    loveprint("Input:", input);
+    loveprint("Updated:", value);
+    loveprint("Result:", result);
+
+    lovereturn result;
+}
+
+lovefn main()
+{
+    int answer = calculate(10);
+
+    loveprint("Returned:", answer);
+
+    lovereturn 0;
+}

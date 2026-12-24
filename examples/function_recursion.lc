@@ -1,0 +1,30 @@
+lovefn countdown(int n)
+{
+    loveprint("Count:", n);
+
+    loveif (n > 0)
+    {
+        countdown(n - 1);
+    }
+}
+
+lovefn factorial(int n)
+{
+    loveif (n <= 1)
+    {
+        lovereturn 1;
+    }
+
+    lovereturn n * factorial(n - 1);
+}
+
+lovefn main()
+{
+    countdown(3);
+
+    int result = factorial(5);
+
+    loveprint("Factorial:", result);
+
+    lovereturn 0;
+}

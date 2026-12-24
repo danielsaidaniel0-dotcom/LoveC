@@ -1,0 +1,16 @@
+lovefn add(int a, int b)
+{
+    loveprint("Two:", a + b);
+}
+
+lovefn calculate(int a, int b, int c)
+{
+    loveprint("Three:", a + b + c);
+}
+
+lovefn main()
+{
+    add(10, 5);
+    calculate(10, 20, 30);
+    lovereturn 0;
+}

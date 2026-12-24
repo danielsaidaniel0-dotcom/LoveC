@@ -1,0 +1,10 @@
+lovefn greet(int age)
+{
+    loveprint("Age:", age);
+}
+
+lovefn main()
+{
+    greet(15);
+    lovereturn 0;
+}

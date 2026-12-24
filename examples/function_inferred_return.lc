@@ -1,0 +1,9 @@
+lovefn greet()
+{
+    lovereturn 123;
+}
+
+lovefn main()
+{
+    lovereturn 0;
+}

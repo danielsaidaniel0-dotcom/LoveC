@@ -1,0 +1,10 @@
+lovefn getNumber()
+{
+    lovereturn true;
+}
+
+lovefn main()
+{
+    int result = getNumber();
+    lovereturn 0;
+}

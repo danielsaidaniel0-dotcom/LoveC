@@ -1,0 +1,20 @@
+lovefn add(int a, int b)
+{
+    lovereturn a + b;
+}
+
+lovefn double(int value)
+{
+    lovereturn value * 2;
+}
+
+lovefn main()
+{
+    int result = add(10, 5) * 2;
+    int nested = double(add(3, 2));
+
+    loveprint("Result:", result);
+    loveprint("Nested:", nested);
+
+    lovereturn 0;
+}

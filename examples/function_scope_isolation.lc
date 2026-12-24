@@ -1,0 +1,31 @@
+lovefn first()
+{
+    int value = 10;
+    value = value + 5;
+    loveprint("First:", value);
+    lovereturn value;
+}
+
+lovefn second()
+{
+    int value = 100;
+    value = value + 20;
+    loveprint("Second:", value);
+    lovereturn value;
+}
+
+lovefn main()
+{
+    int value = 999;
+
+    int a = first();
+    int b = second();
+    int c = first();
+
+    loveprint("Main:", value);
+    loveprint("A:", a);
+    loveprint("B:", b);
+    loveprint("C:", c);
+
+    lovereturn 0;
+}

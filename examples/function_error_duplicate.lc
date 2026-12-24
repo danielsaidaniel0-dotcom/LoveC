@@ -1,0 +1,15 @@
+lovefn helper()
+{
+    loveprint("First");
+}
+
+lovefn helper()
+{
+    loveprint("Second");
+}
+
+lovefn main()
+{
+    helper();
+    lovereturn 0;
+}

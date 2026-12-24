@@ -1,0 +1,21 @@
+lovefn main()
+{
+    int result = first();
+    loveprint("Final result:", result);
+    lovereturn 0;
+}
+
+lovefn first()
+{
+    lovereturn second() + 10;
+}
+
+lovefn second()
+{
+    lovereturn third() * 2;
+}
+
+lovefn third()
+{
+    lovereturn 5;
+}

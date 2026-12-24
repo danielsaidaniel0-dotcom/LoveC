@@ -1,0 +1,5 @@
+lovefn main()
+{
+    missingFunction();
+    lovereturn 0;
+}

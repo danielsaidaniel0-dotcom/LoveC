@@ -1,0 +1,4 @@
+lovefn helper()
+{
+    loveprint("Helper");
+}

@@ -1,0 +1,16 @@
+lovefn main()
+{
+    second();
+    first();
+    lovereturn 0;
+}
+
+lovefn first()
+{
+    loveprint("First function");
+}
+
+lovefn second()
+{
+    loveprint("Second function");
+}

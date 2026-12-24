@@ -207,6 +207,7 @@ class Compiler {
     llvm::IRBuilder<> builder;
 
     llvm::Function* mainFunction = nullptr;
+    llvm::Function* currentFunction = nullptr;
     llvm::Function* printfFunction = nullptr;
 
     struct VariableInfo {
@@ -218,6 +219,14 @@ class Compiler {
         std::unordered_map<std::string, VariableInfo>;
 
     std::vector<VariableScope> scopes;
+
+    struct FunctionDeclaration {
+        std::string name;
+        std::vector<std::string> parameterNames;
+        size_t bodyStart;
+        size_t bodyEnd;
+        bool returnsValue;
+    };
 
     VariableInfo* findVariable(const std::string& name) {
         for (auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
@@ -263,8 +272,8 @@ class Compiler {
         llvm::Type* type
     ) {
         llvm::IRBuilder<> temporary(
-            &mainFunction->getEntryBlock(),
-            mainFunction->getEntryBlock().begin()
+            &currentFunction->getEntryBlock(),
+            currentFunction->getEntryBlock().begin()
         );
 
         return temporary.CreateAlloca(type, nullptr, name);
@@ -301,6 +310,12 @@ class Compiler {
             return llvm::ConstantInt::get(
                 llvm::Type::getInt1Ty(context), 0
             );
+        }
+
+        if (check(TokenType::Identifier) &&
+            pos + 1 < tokens.size() &&
+            tokens[pos + 1].type == TokenType::LeftParen) {
+            return parseFunctionCallExpression();
         }
 
         if (check(TokenType::Identifier)) {
@@ -468,11 +483,11 @@ class Compiler {
             auto* leftBlock = builder.GetInsertBlock();
 
             auto* rightBlock = llvm::BasicBlock::Create(
-                context, "and.rhs", mainFunction
+                context, "and.rhs", currentFunction
             );
 
             auto* mergeBlock = llvm::BasicBlock::Create(
-                context, "and.end", mainFunction
+                context, "and.end", currentFunction
             );
 
             // False skips the right-hand expression.
@@ -520,11 +535,11 @@ class Compiler {
             auto* leftBlock = builder.GetInsertBlock();
 
             auto* rightBlock = llvm::BasicBlock::Create(
-                context, "or.rhs", mainFunction
+                context, "or.rhs", currentFunction
             );
 
             auto* mergeBlock = llvm::BasicBlock::Create(
-                context, "or.end", mainFunction
+                context, "or.end", currentFunction
             );
 
             // True skips the right-hand expression.
@@ -727,10 +742,18 @@ class Compiler {
 
     void parseReturn() {
         expectWord("lovereturn");
+
+        if (currentFunction->getReturnType()->isVoidTy())
+            throw std::runtime_error(
+                "Void functions cannot return a value"
+            );
+
         llvm::Value* value = parseExpression();
 
         if (!value->getType()->isIntegerTy(32))
-            throw std::runtime_error("Return value must be an integer");
+            throw std::runtime_error(
+                "Return value must be an integer"
+            );
 
         expect(TokenType::Semicolon, "Expected ';'");
         builder.CreateRet(value);
@@ -760,7 +783,7 @@ class Compiler {
 
     void parseIf() {
         auto* mergeBlock = llvm::BasicBlock::Create(
-            context, "if.end", mainFunction
+            context, "if.end", currentFunction
         );
 
         bool hasElse = false;
@@ -786,11 +809,11 @@ class Compiler {
                 );
 
             auto* thenBlock = llvm::BasicBlock::Create(
-                context, "if.then", mainFunction
+                context, "if.then", currentFunction
             );
 
             auto* nextBlock = llvm::BasicBlock::Create(
-                context, "if.next", mainFunction
+                context, "if.next", currentFunction
             );
 
             builder.CreateCondBr(condition, thenBlock, nextBlock);
@@ -833,15 +856,15 @@ class Compiler {
         expect(TokenType::LeftParen, "Expected '('");
 
         auto* conditionBlock = llvm::BasicBlock::Create(
-            context, "while.condition", mainFunction
+            context, "while.condition", currentFunction
         );
 
         auto* bodyBlock = llvm::BasicBlock::Create(
-            context, "while.body", mainFunction
+            context, "while.body", currentFunction
         );
 
         auto* exitBlock = llvm::BasicBlock::Create(
-            context, "while.end", mainFunction
+            context, "while.end", currentFunction
         );
 
         builder.CreateBr(conditionBlock);
@@ -895,19 +918,19 @@ class Compiler {
         }
 
         auto* conditionBlock = llvm::BasicBlock::Create(
-            context, "for.condition", mainFunction
+            context, "for.condition", currentFunction
         );
 
         auto* bodyBlock = llvm::BasicBlock::Create(
-            context, "for.body", mainFunction
+            context, "for.body", currentFunction
         );
 
         auto* incrementBlock = llvm::BasicBlock::Create(
-            context, "for.increment", mainFunction
+            context, "for.increment", currentFunction
         );
 
         auto* exitBlock = llvm::BasicBlock::Create(
-            context, "for.end", mainFunction
+            context, "for.end", currentFunction
         );
 
         builder.CreateBr(conditionBlock);
@@ -1001,6 +1024,79 @@ class Compiler {
         builder.CreateBr(loopStack.back().continueTarget);
     }
 
+    llvm::Value* parseFunctionCall(bool asExpression) {
+        Token name = expect(
+            TokenType::Identifier,
+            "Expected function name"
+        );
+
+        llvm::Function* function = module.getFunction(name.text);
+
+        if (!function)
+            throw std::runtime_error(
+                "Unknown function '" + name.text +
+                "' on line " + std::to_string(name.line)
+            );
+
+        expect(TokenType::LeftParen, "Expected '('");
+
+        std::vector<llvm::Value*> arguments;
+        unsigned parameterCount =
+            function->getFunctionType()->getNumParams();
+
+        if (!check(TokenType::RightParen)) {
+            arguments.push_back(parseExpression());
+
+            while (check(TokenType::Comma)) {
+                advance();
+                arguments.push_back(parseExpression());
+            }
+        }
+
+        expect(TokenType::RightParen, "Expected ')'");
+
+        if (arguments.size() != parameterCount)
+            throw std::runtime_error(
+                "Incorrect number of arguments for function '" +
+                name.text + "': expected " +
+                std::to_string(parameterCount) + ", got " +
+                std::to_string(arguments.size())
+            );
+
+        for (const auto* argument : arguments) {
+            if (!argument->getType()->isIntegerTy(32))
+                throw std::runtime_error(
+                    "Function arguments must be integers"
+                );
+        }
+
+        if (asExpression &&
+            function->getReturnType()->isVoidTy()) {
+            throw std::runtime_error(
+                "Void function '" + name.text +
+                "' cannot be used as an expression"
+            );
+        }
+
+        llvm::CallInst* call = builder.CreateCall(function, arguments);
+
+        if (!asExpression)
+            expect(TokenType::Semicolon, "Expected ';'");
+
+        if (function->getReturnType()->isVoidTy())
+            return nullptr;
+
+        return call;
+    }
+
+    llvm::Value* parseFunctionCallExpression() {
+        return parseFunctionCall(true);
+    }
+
+    void parseFunctionCallStatement() {
+        parseFunctionCall(false);
+    }
+
     void parseStatement() {
         if (checkWord("int") || checkWord("bool") || checkWord("string")) {
             parseVariable();
@@ -1023,6 +1119,12 @@ class Compiler {
         } else if (
             check(TokenType::Identifier) &&
             pos + 1 < tokens.size() &&
+            tokens[pos + 1].type == TokenType::LeftParen
+        ) {
+            parseFunctionCallStatement();
+        } else if (
+            check(TokenType::Identifier) &&
+            pos + 1 < tokens.size() &&
             tokens[pos + 1].type == TokenType::Equal
         ) {
             parseAssignment();
@@ -1039,50 +1141,268 @@ public:
         : tokens(tokens), module("LoveCModule", context), builder(context) {}
 
     llvm::Module& compile() {
-        expectWord("lovefn");
-        Token name = expect(TokenType::Identifier, "Expected function name");
+        std::vector<FunctionDeclaration> declarations;
 
-        if (name.text != "main")
-            throw std::runtime_error("Only main() is supported in this version");
+        // Pass one: locate every function body.
+        size_t cursor = 0;
 
-        expect(TokenType::LeftParen, "Expected '('");
-        expect(TokenType::RightParen, "Expected ')'");
-        expect(TokenType::LeftBrace, "Expected '{'");
+        auto requireToken = [&](size_t index, TokenType type,
+                                const std::string& message) {
+            if (index >= tokens.size() || tokens[index].type != type)
+                throw std::runtime_error(message);
+        };
 
+        while (cursor < tokens.size() &&
+               tokens[cursor].type != TokenType::End) {
+
+            if (tokens[cursor].type != TokenType::Identifier ||
+                tokens[cursor].text != "lovefn") {
+                throw std::runtime_error(
+                    "Expected 'lovefn' at the beginning of a function"
+                );
+            }
+            ++cursor;
+
+            requireToken(
+                cursor, TokenType::Identifier,
+                "Expected function name"
+            );
+            std::string functionName = tokens[cursor].text;
+            ++cursor;
+
+            requireToken(
+                cursor, TokenType::LeftParen,
+                "Expected '(' after function name"
+            );
+            ++cursor;
+
+            std::vector<std::string> parameterNames;
+
+            if (cursor >= tokens.size())
+                throw std::runtime_error("Unclosed parameter list");
+
+            while (tokens[cursor].type != TokenType::RightParen) {
+                if (tokens[cursor].type != TokenType::Identifier ||
+                    tokens[cursor].text != "int")
+                    throw std::runtime_error("Expected int parameter");
+
+                ++cursor;
+
+                requireToken(
+                    cursor, TokenType::Identifier,
+                    "Expected parameter name"
+                );
+
+                std::string parameterName = tokens[cursor].text;
+
+                for (const auto& existing : parameterNames) {
+                    if (existing == parameterName)
+                        throw std::runtime_error(
+                            "Duplicate parameter name: " + parameterName
+                        );
+                }
+
+                parameterNames.push_back(parameterName);
+                ++cursor;
+
+                if (cursor >= tokens.size())
+                    throw std::runtime_error("Unclosed parameter list");
+
+                if (tokens[cursor].type == TokenType::Comma) {
+                    ++cursor;
+
+                    if (cursor >= tokens.size() ||
+                        tokens[cursor].type == TokenType::RightParen)
+                        throw std::runtime_error(
+                            "Expected parameter after ','"
+                        );
+                } else if (tokens[cursor].type != TokenType::RightParen) {
+                    throw std::runtime_error(
+                        "Expected ',' or ')' in parameter list"
+                    );
+                }
+            }
+
+            ++cursor;
+
+            if (functionName == "main" && !parameterNames.empty())
+                throw std::runtime_error(
+                    "main() cannot have parameters"
+                );
+
+            requireToken(
+                cursor, TokenType::LeftBrace,
+                "Expected '{' before function body"
+            );
+            ++cursor;
+
+            size_t bodyStart = cursor;
+            int braceDepth = 1;
+
+            while (cursor < tokens.size() &&
+                   tokens[cursor].type != TokenType::End &&
+                   braceDepth > 0) {
+
+                if (tokens[cursor].type == TokenType::LeftBrace)
+                    ++braceDepth;
+                else if (tokens[cursor].type == TokenType::RightBrace)
+                    --braceDepth;
+
+                if (braceDepth > 0)
+                    ++cursor;
+            }
+
+            if (braceDepth != 0)
+                throw std::runtime_error(
+                    "Unclosed function body for '" + functionName + "'"
+                );
+
+            bool returnsValue = false;
+
+            for (size_t i = bodyStart; i < cursor; ++i) {
+                if (tokens[i].type == TokenType::Identifier &&
+                    tokens[i].text == "lovereturn") {
+                    returnsValue = true;
+                    break;
+                }
+            }
+
+            declarations.push_back({
+                functionName,
+                parameterNames,
+                bodyStart,
+                cursor,
+                returnsValue
+            });
+
+            ++cursor;
+        }
+
+        if (declarations.empty())
+            throw std::runtime_error("No functions found");
+
+        // Declare printf before user functions.
         auto* intType = llvm::Type::getInt32Ty(context);
-        auto* functionType = llvm::FunctionType::get(intType, false);
-
-        mainFunction = llvm::Function::Create(
-            functionType, llvm::Function::ExternalLinkage, "main", module);
-
-        auto* entry = llvm::BasicBlock::Create(context, "entry", mainFunction);
-        builder.SetInsertPoint(entry);
-        scopes.emplace_back();
 
         auto* printfType = llvm::FunctionType::get(
             intType,
             {llvm::PointerType::getUnqual(context)},
-            true);
+            true
+        );
 
         printfFunction = llvm::Function::Create(
-            printfType, llvm::Function::ExternalLinkage, "printf", module);
+            printfType,
+            llvm::Function::ExternalLinkage,
+            "printf",
+            module
+        );
 
-        parseBlockContents();
-        expect(TokenType::RightBrace, "Expected '}'");
+        // Pass two, part A: register every function before compiling bodies.
+        size_t mainCount = 0;
 
-        if (!builder.GetInsertBlock()->hasTerminator())
-            builder.CreateRet(llvm::ConstantInt::get(intType, 0));
+        for (const auto& declaration : declarations) {
+            if (module.getFunction(declaration.name))
+                throw std::runtime_error(
+                    "Duplicate or reserved function name: " +
+                    declaration.name
+                );
 
-        if (check(TokenType::RightBrace))
-            advance();
+            llvm::Type* returnType;
 
-        expect(TokenType::End, "Unexpected content after main");
+            if (declaration.name == "main") {
+                returnType = intType;
+                ++mainCount;
+            } else if (declaration.returnsValue) {
+                returnType = intType;
+            } else {
+                returnType = llvm::Type::getVoidTy(context);
+            }
+
+            std::vector<llvm::Type*> parameterTypes(
+                declaration.parameterNames.size(), intType
+            );
+
+            auto* functionType = llvm::FunctionType::get(
+                returnType, parameterTypes, false
+            );
+
+            auto* function = llvm::Function::Create(
+                functionType,
+                llvm::Function::ExternalLinkage,
+                declaration.name,
+                module
+            );
+
+            if (declaration.name == "main")
+                mainFunction = function;
+        }
+
+        if (mainCount != 1)
+            throw std::runtime_error(
+                "Exactly one main() function is required"
+            );
+
+        // Pass two, part B: compile each function body.
+        for (const auto& declaration : declarations) {
+            currentFunction = module.getFunction(declaration.name);
+
+            pos = declaration.bodyStart;
+            scopes.clear();
+            scopes.emplace_back();
+            loopStack.clear();
+
+            auto* entry = llvm::BasicBlock::Create(
+                context,
+                "entry",
+                currentFunction
+            );
+
+            builder.SetInsertPoint(entry);
+
+            auto argument = currentFunction->arg_begin();
+
+            for (const auto& parameterName : declaration.parameterNames) {
+                argument->setName(parameterName);
+
+                auto* storage = createVariable(parameterName, intType);
+                builder.CreateStore(&*argument, storage);
+
+                scopes.back()[parameterName] = {
+                    storage, intType
+                };
+
+                ++argument;
+            }
+
+            parseBlockContents();
+            expect(TokenType::RightBrace, "Expected '}'");
+
+            if (pos != declaration.bodyEnd + 1)
+                throw std::runtime_error(
+                    "Function body parsing did not end at the expected position"
+                );
+
+            if (!builder.GetInsertBlock()->hasTerminator()) {
+                if (currentFunction->getReturnType()->isVoidTy()) {
+                    builder.CreateRetVoid();
+                } else {
+                    builder.CreateRet(
+                        llvm::ConstantInt::get(intType, 0)
+                    );
+                }
+            }
+        }
+
+        currentFunction = nullptr;
+        scopes.clear();
+        loopStack.clear();
 
         if (llvm::verifyModule(module, &llvm::errs()))
             throw std::runtime_error("LLVM verification failed");
 
         return module;
     }
+
 };
 
 bool runClang(const std::string& irPath, const std::string& outputPath) {
@@ -1107,7 +1427,7 @@ bool runClang(const std::string& irPath, const std::string& outputPath) {
 
 int main(int argc, char* argv[]) {
     if (argc != 4 || std::string(argv[2]) != "-o") {
-        std::cerr << "LoveC Native Compiler 0.3.0\n"
+        std::cerr << "LoveC Native Compiler 0.4.0\n"
                   << "Usage: lovec <source.lc> -o <output>\n";
         return 1;
     }
