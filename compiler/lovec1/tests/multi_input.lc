@@ -1,0 +1,16 @@
+love_fn main() -> int
+    age: int := 0
+    score: float := 0.0
+    name: string := ""
+
+    love_say "Enter age, score, and name:"
+    love_read age
+    love_read score
+    love_read name
+
+    love_say age
+    love_say score
+    love_say name
+
+    love_return 0
+end

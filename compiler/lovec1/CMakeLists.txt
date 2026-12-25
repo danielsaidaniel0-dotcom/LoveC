@@ -210,6 +210,17 @@ add_test(
 
 
 # ==================================================
+
+add_test(
+    NAME multi_input_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/multi_input.lc
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/multi_input.txt
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/multi_input
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/multi_input_test.cmake
+)
+
 # FUNCTION RUNTIME TESTS
 # ==================================================
 

@@ -265,9 +265,11 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             if (type.empty()) {
                 report("love_read uses undefined variable '" +
                        node.name + "'");
-            } else if (type != "int") {
-                report("love_read currently supports int variables only; '" +
-                       node.name + "' has type " + type);
+            } else if (type != "int" &&
+                       type != "float" &&
+                       type != "string") {
+                report("love_read does not support type " + type +
+                       " for variable '" + node.name + "'");
             }
             break;
         }

@@ -1,5 +1,5 @@
 love_fn main() -> int
-    name: string := "LoveC"
-    love_read name
+    active: bool := true
+    love_read active
     love_return 0
 end

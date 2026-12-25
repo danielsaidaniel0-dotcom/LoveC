@@ -531,12 +531,32 @@ bool CodeGenerator::generateStatement(const Node& node) {
         case NodeType::Input: {
             VariableInfo* variable = findVariableInfo(node.name);
 
-            if (!variable || variable->type != "int") {
-                report("Invalid integer input target: " + node.name);
+            if (!variable) {
+                report("Invalid input target: " + node.name);
                 return false;
             }
 
-            llvm::Value* format = builder.CreateGlobalString("%lld");
+            std::string formatString;
+            std::string errorMessage;
+
+            if (variable->type == "int") {
+                formatString = "%lld";
+                errorMessage = "Invalid integer input.\n";
+            } else if (variable->type == "float") {
+                formatString = "%lf";
+                errorMessage = "Invalid float input.\n";
+            } else if (variable->type == "string") {
+                formatString = "%ms";
+                errorMessage = "Invalid string input.\n";
+            } else {
+                report("love_read does not support type '" +
+                       variable->type + "' for variable '" +
+                       node.name + "'.");
+                return false;
+            }
+
+            llvm::Value* format =
+                builder.CreateGlobalString(formatString);
 
             llvm::Value* result = builder.CreateCall(
                 scanfFunction,
@@ -555,6 +575,7 @@ bool CodeGenerator::generateStatement(const Node& node) {
             auto* validBlock = llvm::BasicBlock::Create(
                 context, "input.valid", currentFunction
             );
+
             auto* invalidBlock = llvm::BasicBlock::Create(
                 context, "input.invalid", currentFunction
             );
@@ -562,18 +583,33 @@ bool CodeGenerator::generateStatement(const Node& node) {
             builder.CreateCondBr(valid, validBlock, invalidBlock);
 
             builder.SetInsertPoint(invalidBlock);
+
             llvm::Value* message =
-                builder.CreateGlobalString("Invalid integer input.\n");
+                builder.CreateGlobalString(errorMessage);
+
             builder.CreateCall(printfFunction, {message});
+
             builder.CreateCall(
                 exitFunction,
                 {llvm::ConstantInt::get(
                     llvm::Type::getInt32Ty(context), 1
                 )}
             );
+
             builder.CreateUnreachable();
 
             builder.SetInsertPoint(validBlock);
+
+            if (variable->type == "string") {
+                llvm::Value* inputValue = builder.CreateLoad(
+                    variable->storage->getAllocatedType(),
+                    variable->storage,
+                    "input.string"
+                );
+
+                registerAllocation(inputValue);
+            }
+
             return true;
         }
 
