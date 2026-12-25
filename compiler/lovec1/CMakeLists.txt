@@ -221,6 +221,17 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/multi_input_test.cmake
 )
 
+
+add_test(
+    NAME guess_game_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/guess_game.lc
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/guess_game.txt
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/guess_game
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/guess_game_test.cmake
+)
+
 # FUNCTION RUNTIME TESTS
 # ==================================================
 
