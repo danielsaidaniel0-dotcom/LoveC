@@ -367,6 +367,23 @@ bool CodeGenerator::generate(const Node& program) {
     );
     exitFunction = module->getOrInsertFunction("exit", exitType);
 
+    auto* int32Type = llvm::Type::getInt32Ty(context);
+    auto* int64Type = llvm::Type::getInt64Ty(context);
+
+    // Linux getrandom(void*, size_t, unsigned int) -> ssize_t.
+    getrandomFunction = module->getOrInsertFunction(
+        "getrandom",
+        llvm::FunctionType::get(
+            int64Type,
+            {
+                pointerType,
+                int64Type,
+                int32Type
+            },
+            false
+        )
+    );
+
     if (!declareFunctions(program))
         return false;
 
@@ -1151,6 +1168,180 @@ llvm::Value* CodeGenerator::generateBinary(const Node& node) {
 }
 
 llvm::Value* CodeGenerator::generateCall(const Node& node) {
+    if (node.name == "love_random") {
+        if (node.children.size() != 2) {
+            report("love_random requires exactly two arguments.");
+            return nullptr;
+        }
+
+        llvm::Value* minimum = generateExpression(node.children[0]);
+        llvm::Value* maximum = generateExpression(node.children[1]);
+
+        if (!minimum || !maximum)
+            return nullptr;
+
+        auto* int64Type = llvm::Type::getInt64Ty(context);
+        auto* int32Type = llvm::Type::getInt32Ty(context);
+
+        llvm::Value* invalidRange = builder.CreateICmpSGT(
+            minimum,
+            maximum,
+            "random.invalid.range"
+        );
+
+        llvm::Function* function = builder.GetInsertBlock()->getParent();
+
+        auto* invalidBlock = llvm::BasicBlock::Create(
+            context, "random.invalid", function
+        );
+
+        auto* validBlock = llvm::BasicBlock::Create(
+            context, "random.valid", function
+        );
+
+        builder.CreateCondBr(invalidRange, invalidBlock, validBlock);
+
+        builder.SetInsertPoint(invalidBlock);
+        builder.CreateCall(abortFunction);
+        builder.CreateUnreachable();
+
+        builder.SetInsertPoint(validBlock);
+
+        // Unsigned modular arithmetic represents every possible
+        // inclusive range, including the complete 2^64-value domain.
+        llvm::Value* width = builder.CreateAdd(
+            builder.CreateSub(maximum, minimum, "random.difference"),
+            llvm::ConstantInt::get(int64Type, 1),
+            "random.width"
+        );
+
+        llvm::Value* fullRange = builder.CreateICmpEQ(
+            width,
+            llvm::ConstantInt::get(int64Type, 0),
+            "random.full.range"
+        );
+
+        // A zero width means the complete 64-bit domain.
+        // Use one as a safe divisor in that special case.
+        llvm::Value* safeWidth = builder.CreateSelect(
+            fullRange,
+            llvm::ConstantInt::get(int64Type, 1),
+            width,
+            "random.safe.width"
+        );
+
+        // Rejection-sampling threshold:
+        // threshold = (2^64 - width) % width.
+        // Values below this threshold are discarded, avoiding modulo bias.
+        llvm::Value* negativeWidth = builder.CreateSub(
+            llvm::ConstantInt::get(int64Type, 0),
+            safeWidth,
+            "random.negative.width"
+        );
+
+        llvm::Value* threshold = builder.CreateURem(
+            negativeWidth,
+            safeWidth,
+            "random.threshold"
+        );
+
+        // Allocate the random buffer in the function entry block,
+        // so repeated calls inside loops do not grow the stack.
+        llvm::AllocaInst* randomStorage = createEntryAlloca(
+            int64Type,
+            "random.storage"
+        );
+
+        auto* randomLoop = llvm::BasicBlock::Create(
+            context, "random.loop", function
+        );
+
+        auto* randomReadOk = llvm::BasicBlock::Create(
+            context, "random.read.ok", function
+        );
+
+        auto* randomReadFail = llvm::BasicBlock::Create(
+            context, "random.read.fail", function
+        );
+
+        auto* randomAccept = llvm::BasicBlock::Create(
+            context, "random.accept", function
+        );
+
+        builder.CreateBr(randomLoop);
+
+        builder.SetInsertPoint(randomLoop);
+
+        // Request exactly eight bytes from the Linux kernel.
+        llvm::Value* bytesRead = builder.CreateCall(
+            getrandomFunction,
+            {
+                randomStorage,
+                llvm::ConstantInt::get(int64Type, 8),
+                llvm::ConstantInt::get(int32Type, 0)
+            },
+            "random.bytes.read"
+        );
+
+        llvm::Value* readSucceeded = builder.CreateICmpEQ(
+            bytesRead,
+            llvm::ConstantInt::get(int64Type, 8),
+            "random.read.succeeded"
+        );
+
+        builder.CreateCondBr(
+            readSucceeded,
+            randomReadOk,
+            randomReadFail
+        );
+
+        builder.SetInsertPoint(randomReadFail);
+        builder.CreateCall(abortFunction);
+        builder.CreateUnreachable();
+
+        builder.SetInsertPoint(randomReadOk);
+
+        llvm::Value* randomBits = builder.CreateLoad(
+            int64Type,
+            randomStorage,
+            "random.bits"
+        );
+
+        // Unsigned comparison is required for rejection sampling.
+        llvm::Value* acceptable = builder.CreateICmpUGE(
+            randomBits,
+            threshold,
+            "random.acceptable"
+        );
+
+        builder.CreateCondBr(
+            acceptable,
+            randomAccept,
+            randomLoop
+        );
+
+        builder.SetInsertPoint(randomAccept);
+
+        llvm::Value* offset = builder.CreateURem(
+            randomBits,
+            safeWidth,
+            "random.offset"
+        );
+
+        offset = builder.CreateSelect(
+            fullRange,
+            randomBits,
+            offset,
+            "random.final.offset"
+        );
+
+        return builder.CreateAdd(
+            minimum,
+            offset,
+            "random.result"
+        );
+    }
+
     auto found = functions.find(node.name);
 
     if (found == functions.end()) {

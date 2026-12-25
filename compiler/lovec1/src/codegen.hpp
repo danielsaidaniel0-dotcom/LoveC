@@ -48,6 +48,7 @@ private:
     llvm::FunctionCallee mallocFunction;
     llvm::FunctionCallee freeFunction;
     llvm::FunctionCallee abortFunction;
+    llvm::FunctionCallee getrandomFunction;
 
     llvm::GlobalVariable* allocationListHead = nullptr;
     llvm::StructType* allocationNodeType = nullptr;

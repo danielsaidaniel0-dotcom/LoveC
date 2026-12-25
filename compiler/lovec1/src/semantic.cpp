@@ -53,6 +53,11 @@ void SemanticAnalyzer::collectFunctions(const Node& program) {
         if (node.type != NodeType::Function)
             continue;
 
+        if (node.name == "love_random") {
+            report("'love_random' is a reserved built-in function name.");
+            continue;
+        }
+
         if (functions.count(node.name)) {
             report("Duplicate function declaration: '" + node.name + "'");
             continue;
@@ -375,6 +380,35 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
         }
 
         case NodeType::Call: {
+            if (node.name == "love_random") {
+                bool valid = true;
+
+                if (node.children.size() != 2) {
+                    report(
+                        "Function 'love_random' expects 2 argument(s), got " +
+                        std::to_string(node.children.size())
+                    );
+                    valid = false;
+                }
+
+                for (std::size_t i = 0; i < node.children.size(); ++i) {
+                    std::string argumentType =
+                        analyzeExpression(node.children[i]);
+
+                    if (argumentType != ErrorType &&
+                        argumentType != "int") {
+                        report(
+                            "Argument " + std::to_string(i + 1) +
+                            " of function 'love_random' expects int, got " +
+                            argumentType
+                        );
+                        valid = false;
+                    }
+                }
+
+                return valid ? "int" : ErrorType;
+            }
+
             auto found = functions.find(node.name);
 
             if (found == functions.end()) {

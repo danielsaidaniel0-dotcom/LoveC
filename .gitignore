@@ -84,3 +84,6 @@ cmake-build-*/
 /compiler/lovec1/tests/lexer_test
 /compiler/lovec1/tests/parser_test
 /compiler/lovec1/tests/semantic_test
+
+# Local LoveC development backups
+/lovec-random-backup-*/

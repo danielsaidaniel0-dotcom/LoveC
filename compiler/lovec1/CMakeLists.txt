@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(LLVM REQUIRED CONFIG)
 
-message(STATUS "LoveC 0.6.0 development build")
+message(STATUS "LoveC 0.6.0 release build")
 message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "LLVM directory: ${LLVM_DIR}")
 
@@ -447,4 +447,74 @@ add_test(
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.lc
         -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
+)
+
+
+# ==================================================
+# RANDOM BUILT-IN REGRESSION TESTS
+# ==================================================
+
+add_test(
+    NAME random_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_runtime.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_runtime.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/random_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/random_runtime_test.cmake
+)
+
+add_test(
+    NAME random_wrong_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_wrong_type.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_wrong_type.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME random_wrong_count_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_wrong_count.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_wrong_count.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME random_reserved_name_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_reserved_name.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_reserved_name.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME random_reversed_range_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_reversed_range.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_reversed_range.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/random_reversed_range
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/random_invalid_range_test.cmake
+)
+
+
+# ==================================================
+# RANDOM QUALITY REGRESSION TEST
+# ==================================================
+
+add_test(
+    NAME random_quality_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/random_quality_smoke.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_quality_smoke.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/random_quality_smoke
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/random_quality_test.cmake
 )

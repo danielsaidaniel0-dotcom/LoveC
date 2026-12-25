@@ -1,0 +1,5 @@
+love_fn main() -> int
+    value := love_random(10, 1)
+    love_say value
+    love_return 0
+end

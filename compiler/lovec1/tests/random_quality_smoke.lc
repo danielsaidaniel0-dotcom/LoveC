@@ -1,0 +1,8 @@
+love_fn main() -> int
+    love_say love_random(1, 10)
+    love_say love_random(-100, -1)
+    love_say love_random(-50, 50)
+    love_say love_random(5, 5)
+    love_say love_random(-1000000, 1000000)
+    love_return 0
+end
