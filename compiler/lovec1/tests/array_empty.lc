@@ -1,0 +1,4 @@
+love_fn main() -> int
+    scores := []
+    love_return 0
+end

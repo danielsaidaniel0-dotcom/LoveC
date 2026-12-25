@@ -125,6 +125,9 @@ Node Parser::parseStatement() {
     if (match(TokenType::LoveWhile))
         return parseWhile();
 
+    if (match(TokenType::LoveFor))
+        return parseForEach();
+
     if (match(TokenType::LoveBreak)) {
         Node node;
         node.type = NodeType::Break;
@@ -139,21 +142,46 @@ Node Parser::parseStatement() {
         return node;
     }
 
-    if (check(TokenType::Identifier)) {
-        if (position + 1 < tokens.size()) {
-            TokenType next = tokens[position + 1].type;
+    if (check(TokenType::Identifier) &&
+        position + 1 < tokens.size()) {
 
-            if (next == TokenType::Assign ||
-                next == TokenType::Colon) {
-                return parseVariable();
+        TokenType next = tokens[position + 1].type;
+
+        if (next == TokenType::Assign ||
+            next == TokenType::Colon) {
+            return parseVariable();
+        }
+
+        if (next == TokenType::SetAssign)
+            return parseAssignment();
+
+        if (next == TokenType::LeftBracket) {
+            std::size_t cursor = position + 1;
+            int depth = 0;
+
+            for (; cursor < tokens.size(); ++cursor) {
+                if (tokens[cursor].type == TokenType::LeftBracket)
+                    ++depth;
+
+                else if (tokens[cursor].type == TokenType::RightBracket) {
+                    --depth;
+
+                    if (depth == 0) {
+                        ++cursor;
+                        break;
+                    }
+                }
             }
 
-            if (next == TokenType::SetAssign)
-                return parseAssignment();
-
-            if (next == TokenType::LeftParen)
-                return parseCallStatement();
+            if (depth == 0 &&
+                cursor < tokens.size() &&
+                tokens[cursor].type == TokenType::SetAssign) {
+                return parseIndexAssignment();
+            }
         }
+
+        if (next == TokenType::LeftParen)
+            return parseCallStatement();
     }
 
     reportError("Unexpected token '" + peek().lexeme + "'");
@@ -255,6 +283,28 @@ Node Parser::parseAssignment() {
     return node;
 }
 
+Node Parser::parseIndexAssignment() {
+    Node node;
+    node.type = NodeType::IndexAssignment;
+
+    node.name = expect(
+        TokenType::Identifier,
+        "Expected array name"
+    ).lexeme;
+
+    expect(TokenType::LeftBracket, "Expected '[' after array name");
+
+    node.children.push_back(parseExpression());
+
+    expect(TokenType::RightBracket, "Expected ']' after array index");
+    expect(TokenType::SetAssign, "Expected '=' after array index");
+
+    node.children.push_back(parseExpression());
+
+    requireLineEnd();
+    return node;
+}
+
 Node Parser::parseOutput() {
     Node node;
     node.type = NodeType::Output;
@@ -268,10 +318,12 @@ Node Parser::parseOutput() {
 Node Parser::parseRead() {
     Node node;
     node.type = NodeType::Input;
+
     node.name = expect(
         TokenType::Identifier,
         "Expected variable name after love_read"
     ).lexeme;
+
     requireLineEnd();
     return node;
 }
@@ -293,10 +345,12 @@ Node Parser::parseCondition() {
     node.children.push_back(parseExpression());
     requireLineEnd();
 
-    node.children.push_back(Node{});
-    node.children.back().type = NodeType::Program;
-    node.children.back().name = "then";
-    node.children.back().children = parseBlock(true);
+    Node thenBlock;
+    thenBlock.type = NodeType::Program;
+    thenBlock.name = "then";
+    thenBlock.children = parseBlock(true);
+
+    node.children.push_back(std::move(thenBlock));
 
     if (match(TokenType::Otherwise)) {
         requireLineEnd();
@@ -331,6 +385,37 @@ Node Parser::parseWhile() {
     );
 
     expect(TokenType::End, "Expected 'end' after loop");
+    requireLineEnd();
+
+    return node;
+}
+
+Node Parser::parseForEach() {
+    Node node;
+    node.type = NodeType::ForEach;
+
+    node.name = expect(
+        TokenType::Identifier,
+        "Expected loop variable after love_for"
+    ).lexeme;
+
+    expect(TokenType::In, "Expected 'in' after loop variable");
+
+    // Child 0 is the iterable expression.
+    node.children.push_back(parseExpression());
+
+    requireLineEnd();
+
+    // Remaining children are the loop body.
+    std::vector<Node> body = parseBlock();
+
+    node.children.insert(
+        node.children.end(),
+        body.begin(),
+        body.end()
+    );
+
+    expect(TokenType::End, "Expected 'end' after love_for loop");
     requireLineEnd();
 
     return node;
@@ -398,6 +483,7 @@ Node Parser::parseBinary(int minimumPrecedence) {
         Node right = parseBinary(currentPrecedence + 1);
 
         std::string operatorText;
+
         switch (operation.type) {
             case TokenType::Or:           operatorText = "||"; break;
             case TokenType::And:          operatorText = "&&"; break;
@@ -445,6 +531,8 @@ Node Parser::parseUnary() {
 }
 
 Node Parser::parsePrimary() {
+    Node node;
+
     if (match(TokenType::Integer) ||
         match(TokenType::Float) ||
         match(TokenType::String) ||
@@ -453,7 +541,6 @@ Node Parser::parsePrimary() {
 
         const Token& token = previous();
 
-        Node node;
         node.type = NodeType::Literal;
         node.value = token.lexeme;
 
@@ -479,20 +566,16 @@ Node Parser::parsePrimary() {
                 break;
         }
 
-        return node;
-    }
-
-    if (match(TokenType::Identifier)) {
+    } else if (match(TokenType::Identifier)) {
         std::string name = previous().lexeme;
 
         if (match(TokenType::LeftParen)) {
-            Node call;
-            call.type = NodeType::Call;
-            call.name = name;
+            node.type = NodeType::Call;
+            node.name = name;
 
             if (!check(TokenType::RightParen)) {
                 do {
-                    call.children.push_back(parseExpression());
+                    node.children.push_back(parseExpression());
                 } while (match(TokenType::Comma));
             }
 
@@ -500,29 +583,57 @@ Node Parser::parsePrimary() {
                 TokenType::RightParen,
                 "Expected ')' after arguments"
             );
-
-            return call;
+        } else {
+            node.type = NodeType::Identifier;
+            node.name = name;
         }
 
-        Node node;
-        node.type = NodeType::Identifier;
-        node.name = name;
-        return node;
-    }
-
-    if (match(TokenType::LeftParen)) {
-        Node expression = parseExpression();
+    } else if (match(TokenType::LeftParen)) {
+        node = parseExpression();
 
         expect(
             TokenType::RightParen,
             "Expected ')' after expression"
         );
 
-        return expression;
+    } else if (match(TokenType::LeftBracket)) {
+        node.type = NodeType::ArrayLiteral;
+
+        if (!check(TokenType::RightBracket)) {
+            do {
+                node.children.push_back(parseExpression());
+            } while (match(TokenType::Comma));
+        }
+
+        expect(
+            TokenType::RightBracket,
+            "Expected ']' after array elements"
+        );
+
+    } else {
+        reportError("Expected expression");
+        throw std::runtime_error("Expected expression");
     }
 
-    reportError("Expected expression");
-    throw std::runtime_error("Expected expression");
+    // Postfix indexing:
+    // scores[0]
+    // values[index + 1]
+    while (match(TokenType::LeftBracket)) {
+        Node index;
+        index.type = NodeType::Index;
+
+        index.children.push_back(std::move(node));
+        index.children.push_back(parseExpression());
+
+        expect(
+            TokenType::RightBracket,
+            "Expected ']' after array index"
+        );
+
+        node = std::move(index);
+    }
+
+    return node;
 }
 
 } // namespace lovec1

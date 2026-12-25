@@ -1,0 +1,7 @@
+love_fn helper() -> int
+    love_return main()
+end
+
+love_fn main() -> int
+    love_return helper()
+end

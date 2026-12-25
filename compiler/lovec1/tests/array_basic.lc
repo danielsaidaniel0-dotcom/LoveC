@@ -1,0 +1,15 @@
+love_fn main() -> int
+    scores := [90, 85, 100]
+
+    love_say scores[0]
+
+    scores[0] = 95
+
+    love_for score in scores
+        love_say score
+    end
+
+    love_say love_count(scores)
+
+    love_return 0
+end

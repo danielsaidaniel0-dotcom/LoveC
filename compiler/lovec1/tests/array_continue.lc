@@ -1,0 +1,13 @@
+love_fn main() -> int
+    numbers := [10, 20, 30, 40]
+
+    love_for number in numbers
+        ? number == 20
+            love_continue
+        end
+
+        love_say number
+    end
+
+    love_return 0
+end

@@ -1,0 +1,11 @@
+love_fn main() -> int
+    rows := [1, 2, 3]
+
+    love_for row in rows
+        love_for column in rows
+            love_say row * column
+        end
+    end
+
+    love_return 0
+end

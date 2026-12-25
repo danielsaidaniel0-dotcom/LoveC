@@ -106,10 +106,12 @@ void Lexer::scanIdentifier() {
             {"love_read", TokenType::LoveRead},
             {"love_return", TokenType::LoveReturn},
             {"love_while", TokenType::LoveWhile},
+            {"love_for", TokenType::LoveFor},
             {"love_break", TokenType::LoveBreak},
             {"love_continue", TokenType::LoveContinue},
             {"otherwise", TokenType::Otherwise},
             {"end", TokenType::End},
+            {"in", TokenType::In},
             {"true", TokenType::True},
             {"false", TokenType::False}
         };
@@ -219,11 +221,10 @@ void Lexer::scanToken() {
             break;
 
         case '/':
-            if (match('/')) {
+            if (match('/'))
                 skipLineComment();
-            } else {
+            else
                 addToken(TokenType::Slash);
-            }
             break;
 
         case ':':
@@ -298,6 +299,14 @@ void Lexer::scanToken() {
             addToken(TokenType::RightParen);
             break;
 
+        case '[':
+            addToken(TokenType::LeftBracket);
+            break;
+
+        case ']':
+            addToken(TokenType::RightBracket);
+            break;
+
         case ',':
             addToken(TokenType::Comma);
             break;
@@ -307,16 +316,15 @@ void Lexer::scanToken() {
             break;
 
         default:
-            if (isAlpha(c)) {
+            if (isAlpha(c))
                 scanIdentifier();
-            } else if (isDigit(c)) {
+            else if (isDigit(c))
                 scanNumber();
-            } else {
+            else
                 reportError(
                     "Unexpected character '" +
                     std::string(1, c) + "'"
                 );
-            }
             break;
     }
 }

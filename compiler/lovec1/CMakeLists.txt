@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(LLVM REQUIRED CONFIG)
 
-message(STATUS "LoveC 0.6.0 release build")
+message(STATUS "LoveC 0.7.0 release build")
 message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "LLVM directory: ${LLVM_DIR}")
 
@@ -517,4 +517,127 @@ add_test(
         -DIR=${CMAKE_CURRENT_BINARY_DIR}/random_quality_smoke.ll
         -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/random_quality_smoke
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/random_quality_test.cmake
+)
+
+
+# ==================================================
+# LOVEC 0.7.0 INTEGER ARRAY REGRESSION TESTS
+# ==================================================
+
+add_test(
+    NAME array_basic_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_basic.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_basic_test
+        "-DEXPECTED_OUTPUT=90\n95\n85\n100\n3\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_continue_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_continue.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_continue_test
+        "-DEXPECTED_OUTPUT=10\n30\n40\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_break_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_break.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_break_test
+        "-DEXPECTED_OUTPUT=10\n20\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_nested_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_nested.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_nested_test
+        "-DEXPECTED_OUTPUT=1\n2\n3\n2\n4\n6\n3\n6\n9\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_bounds_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_bounds.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_bounds_test
+        -DEXPECT_MODE=runtime_failure
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_negative_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_negative.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_negative_test
+        -DEXPECT_MODE=runtime_failure
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_mixed_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_mixed.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_mixed_test
+        -DEXPECT_MODE=compile_failure
+        -DEXPECTED_MESSAGE=integer
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_empty_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_empty.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_empty_test
+        -DEXPECT_MODE=compile_failure
+        -DEXPECTED_MESSAGE=Empty
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+
+add_test(
+    NAME array_invalid_index_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_invalid_index.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_invalid_index_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Array index must be int"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_loop_scope_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_loop_scope.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_loop_scope_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Undefined variable"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME function_call_main_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_call_main.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_call_main.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
 )

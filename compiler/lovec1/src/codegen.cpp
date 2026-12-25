@@ -2,6 +2,7 @@
 #include "semantic.hpp"
 
 #include <cstdlib>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -514,6 +515,8 @@ bool CodeGenerator::generateStatement(const Node& node) {
                     typeName = "bool";
                 else if (type->isPointerTy())
                     typeName = "string";
+                else if (type == getArrayType())
+                    typeName = "array<int>";
             }
 
             scopes.back()[node.name] = {storage, typeName};
@@ -544,6 +547,9 @@ bool CodeGenerator::generateStatement(const Node& node) {
             builder.CreateStore(value, variable->storage);
             return true;
         }
+
+        case NodeType::IndexAssignment:
+            return generateIndexAssignment(node);
 
         case NodeType::Input: {
             VariableInfo* variable = findVariableInfo(node.name);
@@ -800,6 +806,9 @@ bool CodeGenerator::generateStatement(const Node& node) {
             return true;
         }
 
+        case NodeType::ForEach:
+            return generateForEach(node);
+
         case NodeType::Break:
             if (loopTargets.empty()) {
                 report("love_break used outside a loop.");
@@ -828,6 +837,402 @@ bool CodeGenerator::generateStatement(const Node& node) {
             report("Unsupported statement in LLVM backend.");
             return false;
     }
+}
+
+
+llvm::StructType* CodeGenerator::getArrayType() {
+    auto* pointerType = llvm::PointerType::getUnqual(context);
+    auto* int64Type = llvm::Type::getInt64Ty(context);
+
+    return llvm::StructType::get(
+        context,
+        {pointerType, int64Type}
+    );
+}
+
+llvm::Value* CodeGenerator::generateArrayLiteral(const Node& node) {
+    if (node.children.empty()) {
+        report("Empty arrays are not supported yet.");
+        return nullptr;
+    }
+
+    auto* int64Type = llvm::Type::getInt64Ty(context);
+
+    std::vector<llvm::Value*> elements;
+    elements.reserve(node.children.size());
+
+    for (const Node& child : node.children) {
+        llvm::Value* value = generateExpression(child);
+
+        if (!value)
+            return nullptr;
+
+        if (value->getType() != int64Type) {
+            report("Array elements must all be integers.");
+            return nullptr;
+        }
+
+        elements.push_back(value);
+    }
+
+    const std::uint64_t count =
+        static_cast<std::uint64_t>(elements.size());
+
+    if (count > UINT64_MAX / 8) {
+        report("Array is too large.");
+        return nullptr;
+    }
+
+    llvm::Value* allocationSize = llvm::ConstantInt::get(
+        int64Type,
+        count * 8
+    );
+
+    llvm::Value* buffer = allocateMemory(
+        allocationSize,
+        "array.buffer"
+    );
+
+    for (std::uint64_t i = 0; i < count; ++i) {
+        llvm::Value* position = llvm::ConstantInt::get(
+            int64Type,
+            i
+        );
+
+        llvm::Value* elementPointer = builder.CreateInBoundsGEP(
+            int64Type,
+            buffer,
+            position,
+            "array.element.pointer"
+        );
+
+        builder.CreateStore(elements[i], elementPointer);
+    }
+
+    registerAllocation(buffer);
+
+    llvm::Value* result = llvm::UndefValue::get(getArrayType());
+
+    result = builder.CreateInsertValue(
+        result,
+        buffer,
+        {0},
+        "array.with.data"
+    );
+
+    result = builder.CreateInsertValue(
+        result,
+        llvm::ConstantInt::get(int64Type, count),
+        {1},
+        "array.value"
+    );
+
+    return result;
+}
+
+llvm::Value* CodeGenerator::generateArrayElementPointer(
+    llvm::Value* arrayValue,
+    llvm::Value* index
+) {
+    if (!arrayValue || arrayValue->getType() != getArrayType()) {
+        report("Indexing requires an integer array.");
+        return nullptr;
+    }
+
+    auto* int64Type = llvm::Type::getInt64Ty(context);
+    auto* int1Type = llvm::Type::getInt1Ty(context);
+
+    if (!index || index->getType() != int64Type) {
+        report("Array index must be an integer.");
+        return nullptr;
+    }
+
+    llvm::Value* data = builder.CreateExtractValue(
+        arrayValue,
+        0,
+        "array.data"
+    );
+
+    llvm::Value* length = builder.CreateExtractValue(
+        arrayValue,
+        1,
+        "array.length"
+    );
+
+    llvm::Value* negative = builder.CreateICmpSLT(
+        index,
+        llvm::ConstantInt::get(int64Type, 0),
+        "index.negative"
+    );
+
+    llvm::Value* tooLarge = builder.CreateICmpUGE(
+        index,
+        length,
+        "index.too.large"
+    );
+
+    llvm::Value* invalid = builder.CreateOr(
+        negative,
+        tooLarge,
+        "index.invalid"
+    );
+
+    llvm::Function* function =
+        builder.GetInsertBlock()->getParent();
+
+    auto* failureBlock = llvm::BasicBlock::Create(
+        context,
+        "array.bounds.failure",
+        function
+    );
+
+    auto* successBlock = llvm::BasicBlock::Create(
+        context,
+        "array.bounds.success",
+        function
+    );
+
+    builder.CreateCondBr(invalid, failureBlock, successBlock);
+
+    builder.SetInsertPoint(failureBlock);
+    builder.CreateCall(abortFunction);
+    builder.CreateUnreachable();
+
+    builder.SetInsertPoint(successBlock);
+
+    return builder.CreateInBoundsGEP(
+        int64Type,
+        data,
+        index,
+        "array.element.pointer"
+    );
+}
+
+llvm::Value* CodeGenerator::generateIndex(const Node& node) {
+    if (node.children.size() != 2) {
+        report("Invalid array index expression.");
+        return nullptr;
+    }
+
+    llvm::Value* arrayValue =
+        generateExpression(node.children[0]);
+
+    if (!arrayValue)
+        return nullptr;
+
+    llvm::Value* index =
+        generateExpression(node.children[1]);
+
+    if (!index)
+        return nullptr;
+
+    llvm::Value* elementPointer =
+        generateArrayElementPointer(arrayValue, index);
+
+    if (!elementPointer)
+        return nullptr;
+
+    return builder.CreateLoad(
+        llvm::Type::getInt64Ty(context),
+        elementPointer,
+        "array.element"
+    );
+}
+
+bool CodeGenerator::generateIndexAssignment(const Node& node) {
+    if (node.children.size() != 2) {
+        report("Invalid indexed assignment.");
+        return false;
+    }
+
+    VariableInfo* variable = findVariableInfo(node.name);
+
+    if (!variable || variable->type != "array<int>") {
+        report("Indexed assignment requires an integer array: " +
+               node.name);
+        return false;
+    }
+
+    llvm::Value* arrayValue = builder.CreateLoad(
+        variable->storage->getAllocatedType(),
+        variable->storage,
+        "array.assignment.value"
+    );
+
+    llvm::Value* index =
+        generateExpression(node.children[0]);
+
+    if (!index)
+        return false;
+
+    llvm::Value* value =
+        generateExpression(node.children[1]);
+
+    if (!value)
+        return false;
+
+    if (!value->getType()->isIntegerTy(64)) {
+        report("Array assignment value must be an integer.");
+        return false;
+    }
+
+    llvm::Value* elementPointer =
+        generateArrayElementPointer(arrayValue, index);
+
+    if (!elementPointer)
+        return false;
+
+    builder.CreateStore(value, elementPointer);
+    return true;
+}
+
+bool CodeGenerator::generateForEach(const Node& node) {
+    if (node.children.empty()) {
+        report("Invalid love_for AST.");
+        return false;
+    }
+
+    llvm::Value* arrayValue =
+        generateExpression(node.children[0]);
+
+    if (!arrayValue)
+        return false;
+
+    if (arrayValue->getType() != getArrayType()) {
+        report("love_for requires an integer array.");
+        return false;
+    }
+
+    auto* int64Type = llvm::Type::getInt64Ty(context);
+
+    llvm::Value* data = builder.CreateExtractValue(
+        arrayValue,
+        0,
+        "foreach.data"
+    );
+
+    llvm::Value* length = builder.CreateExtractValue(
+        arrayValue,
+        1,
+        "foreach.length"
+    );
+
+    llvm::AllocaInst* indexStorage = createEntryAlloca(
+        int64Type,
+        "foreach.index"
+    );
+
+    llvm::AllocaInst* variableStorage = createEntryAlloca(
+        int64Type,
+        node.name
+    );
+
+    builder.CreateStore(
+        llvm::ConstantInt::get(int64Type, 0),
+        indexStorage
+    );
+
+    auto* conditionBlock = llvm::BasicBlock::Create(
+        context,
+        "foreach.condition",
+        currentFunction
+    );
+
+    auto* bodyBlock = llvm::BasicBlock::Create(
+        context,
+        "foreach.body",
+        currentFunction
+    );
+
+    auto* incrementBlock = llvm::BasicBlock::Create(
+        context,
+        "foreach.increment",
+        currentFunction
+    );
+
+    auto* afterBlock = llvm::BasicBlock::Create(
+        context,
+        "foreach.end",
+        currentFunction
+    );
+
+    builder.CreateBr(conditionBlock);
+    builder.SetInsertPoint(conditionBlock);
+
+    llvm::Value* currentIndex = builder.CreateLoad(
+        int64Type,
+        indexStorage,
+        "foreach.current.index"
+    );
+
+    llvm::Value* hasNext = builder.CreateICmpULT(
+        currentIndex,
+        length,
+        "foreach.has.next"
+    );
+
+    builder.CreateCondBr(hasNext, bodyBlock, afterBlock);
+
+    builder.SetInsertPoint(bodyBlock);
+
+    llvm::Value* elementPointer = builder.CreateInBoundsGEP(
+        int64Type,
+        data,
+        currentIndex,
+        "foreach.element.pointer"
+    );
+
+    llvm::Value* element = builder.CreateLoad(
+        int64Type,
+        elementPointer,
+        "foreach.element"
+    );
+
+    builder.CreateStore(element, variableStorage);
+
+    pushScope();
+    scopes.back()[node.name] = {
+        variableStorage,
+        "int"
+    };
+
+    loopTargets.emplace_back(incrementBlock, afterBlock);
+
+    std::vector<Node> body(
+        node.children.begin() + 1,
+        node.children.end()
+    );
+
+    bool bodyResult = generateStatements(body);
+
+    loopTargets.pop_back();
+    popScope();
+
+    if (!bodyResult)
+        return false;
+
+    if (!isTerminated())
+        builder.CreateBr(incrementBlock);
+
+    builder.SetInsertPoint(incrementBlock);
+
+    llvm::Value* oldIndex = builder.CreateLoad(
+        int64Type,
+        indexStorage,
+        "foreach.index.old"
+    );
+
+    llvm::Value* nextIndex = builder.CreateAdd(
+        oldIndex,
+        llvm::ConstantInt::get(int64Type, 1),
+        "foreach.index.next"
+    );
+
+    builder.CreateStore(nextIndex, indexStorage);
+    builder.CreateBr(conditionBlock);
+
+    builder.SetInsertPoint(afterBlock);
+    return true;
 }
 
 llvm::Value* CodeGenerator::generateExpression(const Node& node) {
@@ -875,6 +1280,12 @@ llvm::Value* CodeGenerator::generateExpression(const Node& node) {
 
         case NodeType::Identifier:
             return findVariable(node.name);
+
+        case NodeType::ArrayLiteral:
+            return generateArrayLiteral(node);
+
+        case NodeType::Index:
+            return generateIndex(node);
 
         case NodeType::Unary: {
             if (node.children.empty()) {
@@ -1168,6 +1579,30 @@ llvm::Value* CodeGenerator::generateBinary(const Node& node) {
 }
 
 llvm::Value* CodeGenerator::generateCall(const Node& node) {
+    if (node.name == "love_count") {
+        if (node.children.size() != 1) {
+            report("love_count requires exactly one array argument.");
+            return nullptr;
+        }
+
+        llvm::Value* arrayValue =
+            generateExpression(node.children[0]);
+
+        if (!arrayValue)
+            return nullptr;
+
+        if (arrayValue->getType() != getArrayType()) {
+            report("love_count requires an integer array.");
+            return nullptr;
+        }
+
+        return builder.CreateExtractValue(
+            arrayValue,
+            1,
+            "array.count"
+        );
+    }
+
     if (node.name == "love_random") {
         if (node.children.size() != 2) {
             report("love_random requires exactly two arguments.");

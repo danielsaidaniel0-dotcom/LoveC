@@ -31,18 +31,27 @@ private:
     void collectFunctions(const Node& program);
     void analyzeFunction(const Node& function);
     void analyzeStatements(const std::vector<Node>& statements);
+
     bool statementsAlwaysReturn(
         const std::vector<Node>& statements
     ) const;
+
     bool statementAlwaysReturns(const Node& node) const;
+
     void analyzeStatement(const Node& node);
     std::string analyzeExpression(const Node& node);
 
-    bool declareVariable(const std::string& name,
-                        const std::string& type);
+    bool declareVariable(
+        const std::string& name,
+        const std::string& type
+    );
+
     std::string findVariable(const std::string& name) const;
+
     static bool isNumeric(const std::string& type);
     static bool isKnownType(const std::string& type);
+    static bool isArrayType(const std::string& type);
+    static std::string arrayElementType(const std::string& type);
 };
 
 } // namespace lovec1

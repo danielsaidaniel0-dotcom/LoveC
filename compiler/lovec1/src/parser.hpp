@@ -14,17 +14,21 @@ enum class NodeType {
     Function,
     Variable,
     Assignment,
+    IndexAssignment,
     Output,
     Input,
     Return,
     Condition,
     WhileLoop,
+    ForEach,
     Break,
     Continue,
     Call,
 
     Literal,
     Identifier,
+    ArrayLiteral,
+    Index,
     Unary,
     Binary
 };
@@ -73,11 +77,13 @@ private:
     Node parseFunction();
     Node parseVariable();
     Node parseAssignment();
+    Node parseIndexAssignment();
     Node parseOutput();
     Node parseRead();
     Node parseReturn();
     Node parseCondition();
     Node parseWhile();
+    Node parseForEach();
     Node parseCallStatement();
 
     std::vector<Node> parseBlock(bool allowOtherwise = false);

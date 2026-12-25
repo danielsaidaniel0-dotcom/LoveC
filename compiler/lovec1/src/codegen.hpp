@@ -77,6 +77,16 @@ private:
     llvm::Value* generateBinary(const Node& node);
     llvm::Value* generateCall(const Node& node);
 
+    llvm::StructType* getArrayType();
+    llvm::Value* generateArrayLiteral(const Node& node);
+    llvm::Value* generateIndex(const Node& node);
+    llvm::Value* generateArrayElementPointer(
+        llvm::Value* arrayValue,
+        llvm::Value* index
+    );
+    bool generateIndexAssignment(const Node& node);
+    bool generateForEach(const Node& node);
+
     llvm::Value* findVariable(const std::string& name);
     VariableInfo* findVariableInfo(const std::string& name);
 

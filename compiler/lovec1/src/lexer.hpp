@@ -13,10 +13,12 @@ enum class TokenType {
     LoveRead,
     LoveReturn,
     LoveWhile,
+    LoveFor,
     LoveBreak,
     LoveContinue,
     Otherwise,
     End,
+    In,
     True,
     False,
 
@@ -51,6 +53,8 @@ enum class TokenType {
     // Punctuation
     LeftParen,
     RightParen,
+    LeftBracket,  // [
+    RightBracket, // ]
     Comma,
     Colon,
 

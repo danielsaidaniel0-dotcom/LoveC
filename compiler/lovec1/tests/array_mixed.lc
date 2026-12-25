@@ -1,0 +1,4 @@
+love_fn main() -> int
+    scores := [10, true, 30]
+    love_return 0
+end

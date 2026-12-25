@@ -1,11 +1,13 @@
 #include "semantic.hpp"
 
 #include <sstream>
+#include <utility>
 
 namespace lovec1 {
 
 namespace {
 const std::string ErrorType = "<error>";
+const std::string IntegerArrayType = "array<int>";
 }
 
 bool SemanticAnalyzer::analyze(const Node& program) {
@@ -13,6 +15,7 @@ bool SemanticAnalyzer::analyze(const Node& program) {
     functions.clear();
     diagnostics.clear();
     currentReturnType.clear();
+    loopDepth = 0;
 
     if (program.type != NodeType::Program) {
         report("Semantic analysis expected a Program node.");
@@ -48,24 +51,41 @@ bool SemanticAnalyzer::isKnownType(const std::string& type) {
            type == "string";
 }
 
+bool SemanticAnalyzer::isArrayType(const std::string& type) {
+    return type == IntegerArrayType;
+}
+
+std::string SemanticAnalyzer::arrayElementType(
+    const std::string& type
+) {
+    if (type == IntegerArrayType)
+        return "int";
+
+    return "";
+}
+
 void SemanticAnalyzer::collectFunctions(const Node& program) {
     for (const Node& node : program.children) {
         if (node.type != NodeType::Function)
             continue;
 
-        if (node.name == "love_random") {
-            report("'love_random' is a reserved built-in function name.");
+        if (node.name == "love_random" ||
+            node.name == "love_count") {
+            report("'" + node.name +
+                   "' is a reserved built-in function name.");
             continue;
         }
 
         if (functions.count(node.name)) {
-            report("Duplicate function declaration: '" + node.name + "'");
+            report("Duplicate function declaration: '" +
+                   node.name + "'");
             continue;
         }
 
         if (!isKnownType(node.returnType)) {
             report("Function '" + node.name +
-                   "' has unknown return type '" + node.returnType + "'");
+                   "' has unknown return type '" +
+                   node.returnType + "'");
         }
 
         FunctionInfo info;
@@ -79,6 +99,7 @@ void SemanticAnalyzer::collectFunctions(const Node& program) {
 void SemanticAnalyzer::analyzeFunction(const Node& function) {
     loopDepth = 0;
     currentReturnType = function.returnType;
+
     scopes.clear();
     scopes.emplace_back();
 
@@ -87,8 +108,9 @@ void SemanticAnalyzer::analyzeFunction(const Node& function) {
         const std::string& type = parameter.second;
 
         if (!isKnownType(type)) {
-            report("Parameter '" + name + "' in function '" +
-                   function.name + "' has unknown type '" + type + "'");
+            report("Parameter '" + name +
+                   "' in function '" + function.name +
+                   "' has unknown type '" + type + "'");
             continue;
         }
 
@@ -189,11 +211,7 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             break;
 
         case NodeType::Import:
-            // Import resolution will be implemented with the module system.
-            break;
-
         case NodeType::Function:
-            // Functions are analyzed separately after registration.
             break;
 
         case NodeType::Variable: {
@@ -203,7 +221,8 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
                 break;
             }
 
-            std::string inferredType = analyzeExpression(node.children[0]);
+            std::string inferredType =
+                analyzeExpression(node.children[0]);
 
             if (inferredType == ErrorType)
                 break;
@@ -212,16 +231,17 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
                 ? inferredType
                 : node.returnType;
 
-            if (!isKnownType(declaredType)) {
+            if (!isKnownType(declaredType) &&
+                !isArrayType(declaredType)) {
                 report("Variable '" + node.name +
                        "' has unknown type '" + declaredType + "'");
                 break;
             }
 
             if (declaredType != inferredType) {
-                report("Type mismatch in declaration of '" + node.name +
-                       "': expected " + declaredType +
-                       ", got " + inferredType);
+                report("Type mismatch in declaration of '" +
+                       node.name + "': expected " +
+                       declaredType + ", got " + inferredType);
                 break;
             }
 
@@ -247,21 +267,72 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
                 break;
             }
 
-            std::string valueType = analyzeExpression(node.children[0]);
+            std::string valueType =
+                analyzeExpression(node.children[0]);
 
-            if (valueType != ErrorType && valueType != existingType) {
-                report("Type mismatch assigning to '" + node.name +
-                       "': expected " + existingType +
-                       ", got " + valueType);
+            if (valueType != ErrorType &&
+                valueType != existingType) {
+                report("Type mismatch assigning to '" +
+                       node.name + "': expected " +
+                       existingType + ", got " + valueType);
+            }
+            break;
+        }
+
+        case NodeType::IndexAssignment: {
+            std::string arrayType = findVariable(node.name);
+
+            if (arrayType.empty()) {
+                report("Indexed assignment to undefined variable '" +
+                       node.name + "'");
+                break;
+            }
+
+            if (!isArrayType(arrayType)) {
+                report("Variable '" + node.name +
+                       "' is not an array.");
+                break;
+            }
+
+            if (node.children.size() != 2) {
+                report("Indexed assignment to '" + node.name +
+                       "' must contain an index and a value.");
+                break;
+            }
+
+            std::string indexType =
+                analyzeExpression(node.children[0]);
+
+            std::string valueType =
+                analyzeExpression(node.children[1]);
+
+            if (indexType != ErrorType && indexType != "int") {
+                report("Array index must be int, got " + indexType);
+            }
+
+            std::string elementType = arrayElementType(arrayType);
+
+            if (valueType != ErrorType &&
+                !elementType.empty() &&
+                valueType != elementType) {
+                report("Array element assignment expects " +
+                       elementType + ", got " + valueType);
             }
             break;
         }
 
         case NodeType::Output:
-            if (node.children.size() == 1)
-                analyzeExpression(node.children[0]);
-            else
+            if (node.children.size() == 1) {
+                std::string type =
+                    analyzeExpression(node.children[0]);
+
+                if (type != ErrorType && !isKnownType(type)) {
+                    report("love_say cannot output values of type " +
+                           type);
+                }
+            } else {
                 report("Output statement must contain one expression.");
+            }
             break;
 
         case NodeType::Input: {
@@ -273,8 +344,8 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             } else if (type != "int" &&
                        type != "float" &&
                        type != "string") {
-                report("love_read does not support type " + type +
-                       " for variable '" + node.name + "'");
+                report("love_read does not support type " +
+                       type + " for variable '" + node.name + "'");
             }
             break;
         }
@@ -285,7 +356,8 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
                 break;
             }
 
-            std::string actualType = analyzeExpression(node.children[0]);
+            std::string actualType =
+                analyzeExpression(node.children[0]);
 
             if (actualType != ErrorType &&
                 actualType != currentReturnType) {
@@ -296,7 +368,8 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
         }
 
         case NodeType::Condition: {
-            if (node.children.size() < 2 || node.children.size() > 3) {
+            if (node.children.size() < 2 ||
+                node.children.size() > 3) {
                 report("Malformed condition node.");
                 break;
             }
@@ -304,10 +377,14 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             std::string conditionType =
                 analyzeExpression(node.children[0]);
 
-            if (conditionType != ErrorType && conditionType != "bool")
-                report("Condition must be bool, got " + conditionType);
+            if (conditionType != ErrorType &&
+                conditionType != "bool") {
+                report("Condition must be bool, got " +
+                       conditionType);
+            }
 
-            for (std::size_t i = 1; i < node.children.size(); ++i) {
+            for (std::size_t i = 1;
+                 i < node.children.size(); ++i) {
                 scopes.emplace_back();
                 analyzeStatement(node.children[i]);
                 scopes.pop_back();
@@ -324,15 +401,58 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             std::string conditionType =
                 analyzeExpression(node.children[0]);
 
-            if (conditionType != ErrorType && conditionType != "bool")
+            if (conditionType != ErrorType &&
+                conditionType != "bool") {
                 report("While-loop condition must be bool, got " +
                        conditionType);
+            }
 
             scopes.emplace_back();
             ++loopDepth;
 
-            for (std::size_t i = 1; i < node.children.size(); ++i)
+            for (std::size_t i = 1;
+                 i < node.children.size(); ++i) {
                 analyzeStatement(node.children[i]);
+            }
+
+            --loopDepth;
+            scopes.pop_back();
+            break;
+        }
+
+        case NodeType::ForEach: {
+            if (node.children.empty()) {
+                report("Malformed love_for node.");
+                break;
+            }
+
+            std::string iterableType =
+                analyzeExpression(node.children[0]);
+
+            if (iterableType == ErrorType)
+                break;
+
+            if (!isArrayType(iterableType)) {
+                report("love_for requires an array, got " +
+                       iterableType);
+                break;
+            }
+
+            std::string elementType =
+                arrayElementType(iterableType);
+
+            scopes.emplace_back();
+            ++loopDepth;
+
+            if (!declareVariable(node.name, elementType)) {
+                report("Loop variable '" + node.name +
+                       "' could not be declared.");
+            }
+
+            for (std::size_t i = 1;
+                 i < node.children.size(); ++i) {
+                analyzeStatement(node.children[i]);
+            }
 
             --loopDepth;
             scopes.pop_back();
@@ -379,7 +499,87 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
             return type;
         }
 
+        case NodeType::ArrayLiteral: {
+            if (node.children.empty()) {
+                report("Empty arrays are not supported yet; "
+                       "an array needs at least one element.");
+                return ErrorType;
+            }
+
+            for (const Node& element : node.children) {
+                std::string elementType =
+                    analyzeExpression(element);
+
+                if (elementType == ErrorType)
+                    return ErrorType;
+
+                if (elementType != "int") {
+                    report("LoveC 0.7.0 arrays currently require "
+                           "integer elements; got " + elementType);
+                    return ErrorType;
+                }
+            }
+
+            return IntegerArrayType;
+        }
+
+        case NodeType::Index: {
+            if (node.children.size() != 2) {
+                report("Malformed array index expression.");
+                return ErrorType;
+            }
+
+            std::string arrayType =
+                analyzeExpression(node.children[0]);
+
+            std::string indexType =
+                analyzeExpression(node.children[1]);
+
+            if (arrayType == ErrorType || indexType == ErrorType)
+                return ErrorType;
+
+            if (!isArrayType(arrayType)) {
+                report("Indexing requires an array, got " + arrayType);
+                return ErrorType;
+            }
+
+            if (indexType != "int") {
+                report("Array index must be int, got " + indexType);
+                return ErrorType;
+            }
+
+            return arrayElementType(arrayType);
+        }
+
         case NodeType::Call: {
+            if (node.name == "love_count") {
+                if (node.children.size() != 1) {
+                    report(
+                        "Function 'love_count' expects 1 argument(s), got " +
+                        std::to_string(node.children.size())
+                    );
+
+                    for (const Node& argument : node.children)
+                        analyzeExpression(argument);
+
+                    return ErrorType;
+                }
+
+                std::string argumentType =
+                    analyzeExpression(node.children[0]);
+
+                if (argumentType == ErrorType)
+                    return ErrorType;
+
+                if (!isArrayType(argumentType)) {
+                    report("Argument 1 of function 'love_count' "
+                           "expects an array, got " + argumentType);
+                    return ErrorType;
+                }
+
+                return "int";
+            }
+
             if (node.name == "love_random") {
                 bool valid = true;
 
@@ -391,7 +591,8 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                     valid = false;
                 }
 
-                for (std::size_t i = 0; i < node.children.size(); ++i) {
+                for (std::size_t i = 0;
+                     i < node.children.size(); ++i) {
                     std::string argumentType =
                         analyzeExpression(node.children[i]);
 
@@ -409,12 +610,26 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                 return valid ? "int" : ErrorType;
             }
 
+            if (node.name == "main") {
+                report(
+                    "'main' is the program entry point "
+                    "and cannot be called as a function."
+                );
+
+                for (const Node& argument : node.children)
+                    analyzeExpression(argument);
+
+                return ErrorType;
+            }
+
             auto found = functions.find(node.name);
 
             if (found == functions.end()) {
                 report("Call to undefined function '" + node.name + "'");
+
                 for (const Node& argument : node.children)
                     analyzeExpression(argument);
+
                 return ErrorType;
             }
 
@@ -433,7 +648,8 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                 ? node.children.size()
                 : function.parameters.size();
 
-            for (std::size_t i = 0; i < node.children.size(); ++i) {
+            for (std::size_t i = 0;
+                 i < node.children.size(); ++i) {
                 std::string argumentType =
                     analyzeExpression(node.children[i]);
 
@@ -442,7 +658,8 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                     argumentType != function.parameters[i].second) {
                     report("Argument " + std::to_string(i + 1) +
                            " of function '" + node.name +
-                           "' expects " + function.parameters[i].second +
+                           "' expects " +
+                           function.parameters[i].second +
                            ", got " + argumentType);
                 }
             }
@@ -464,9 +681,11 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
 
             if (node.operation == "!") {
                 if (operand != "bool") {
-                    report("Operator '!' requires bool, got " + operand);
+                    report("Operator '!' requires bool, got " +
+                           operand);
                     return ErrorType;
                 }
+
                 return "bool";
             }
 
@@ -476,6 +695,7 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                            operand);
                     return ErrorType;
                 }
+
                 return operand;
             }
 
@@ -491,6 +711,7 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
 
             std::string left =
                 analyzeExpression(node.children[0]);
+
             std::string right =
                 analyzeExpression(node.children[1]);
 
@@ -505,24 +726,34 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                            "' requires bool operands.");
                     return ErrorType;
                 }
+
                 return "bool";
             }
 
             if (op == "==" || op == "!=") {
                 if (left != right &&
                     !(isNumeric(left) && isNumeric(right))) {
-                    report("Cannot compare " + left + " with " + right);
+                    report("Cannot compare " + left +
+                           " with " + right);
                     return ErrorType;
                 }
+
+                if (isArrayType(left)) {
+                    report("Array comparison is not supported yet.");
+                    return ErrorType;
+                }
+
                 return "bool";
             }
 
-            if (op == "<" || op == "<=" || op == ">" || op == ">=") {
+            if (op == "<" || op == "<=" ||
+                op == ">" || op == ">=") {
                 if (!isNumeric(left) || !isNumeric(right)) {
                     report("Comparison operator '" + op +
                            "' requires numeric operands.");
                     return ErrorType;
                 }
+
                 return "bool";
             }
 
@@ -530,23 +761,26 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                 if (left == "string" && right == "string")
                     return "string";
 
-                if (isNumeric(left) && isNumeric(right))
+                if (isNumeric(left) && isNumeric(right)) {
                     return left == "float" || right == "float"
                         ? "float" : "int";
+                }
 
-                report("Operator '+' cannot combine " + left +
-                       " and " + right);
+                report("Operator '+' cannot combine " +
+                       left + " and " + right);
                 return ErrorType;
             }
 
-            if (op == "-" || op == "*" || op == "/" || op == "%") {
+            if (op == "-" || op == "*" ||
+                op == "/" || op == "%") {
                 if (!isNumeric(left) || !isNumeric(right)) {
                     report("Operator '" + op +
                            "' requires numeric operands.");
                     return ErrorType;
                 }
 
-                if (op == "%" && (left != "int" || right != "int")) {
+                if (op == "%" &&
+                    (left != "int" || right != "int")) {
                     report("Operator '%' requires int operands.");
                     return ErrorType;
                 }
