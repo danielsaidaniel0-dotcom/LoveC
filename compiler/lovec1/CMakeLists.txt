@@ -62,7 +62,9 @@ add_executable(lovec1
 )
 
 target_link_libraries(lovec1
-    PRIVATE lovec1_codegen
+    PRIVATE
+        lovec1_codegen
+        ${LLVM_LIBS}
 )
 
 # ==================================================
@@ -410,4 +412,17 @@ add_test(
         -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_nested_string_calls
         "-DEXPECTED_OUTPUT=[Hello, LoveC]\n"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+# ==================================================
+# CLI REGRESSION TESTS
+# ==================================================
+
+add_test(
+    NAME cli_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.lc
+        -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )

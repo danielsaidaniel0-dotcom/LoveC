@@ -2,28 +2,107 @@
 #include "parser.hpp"
 #include "codegen.hpp"
 
+#include <llvm/ADT/SmallVector.h>
+#include <llvm/Support/Program.h>
+
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
+#include <string>
+#include <system_error>
+#include <utility>
 
-int main(int argc, char** argv) {
-    if (argc < 2 || argc > 3) {
-        std::cerr << "Usage: lovec1 <source.lc> [output.ll]\n";
+namespace {
+
+constexpr const char* LOVEC_VERSION = "0.6.0-dev";
+
+void printHelp() {
+    std::cout
+        << "LoveC Compiler " << LOVEC_VERSION << "\n\n"
+        << "Usage:\n"
+        << "  lovec1 [options]\n"
+        << "  lovec1 <source.lc>\n"
+        << "  lovec1 <source.lc> <output.ll>\n"
+        << "  lovec1 <source.lc> --emit-llvm <output.ll>\n"
+        << "  lovec1 <source.lc> -o <executable>\n\n"
+        << "Options:\n"
+        << "  -h, --help       Display this help message\n"
+        << "  -v, --version    Display compiler version\n"
+        << "      --emit-llvm  Generate LLVM IR instead of an executable\n"
+        << "  -o <file>        Generate a native executable\n";
+}
+
+bool pathsReferToSameFile(
+    const std::string& first,
+    const std::string& second
+) {
+    std::error_code firstError;
+    std::error_code secondError;
+
+    const auto firstPath =
+        std::filesystem::weakly_canonical(first, firstError);
+
+    const auto secondPath =
+        std::filesystem::weakly_canonical(second, secondError);
+
+    if (!firstError && !secondError) {
+        return firstPath == secondPath;
+    }
+
+    return std::filesystem::path(first).lexically_normal() ==
+           std::filesystem::path(second).lexically_normal();
+}
+
+int compile(
+    const std::string& inputPath,
+    const std::string& outputPath,
+    bool nativeMode
+) {
+    if (inputPath.empty() || outputPath.empty()) {
+        std::cerr << "Input and output paths cannot be empty.\n";
         return 1;
     }
 
-    const std::string inputPath = argv[1];
-    const std::string outputPath =
-        argc == 3 ? argv[2] : inputPath + ".ll";
+    if (pathsReferToSameFile(inputPath, outputPath)) {
+        std::cerr
+            << "Output file cannot overwrite the source file.\n";
+        return 1;
+    }
 
     std::ifstream input(inputPath);
+
     if (!input) {
-        std::cerr << "Cannot open source file: " << inputPath << '\n';
+        std::cerr << "Cannot open source file: "
+                  << inputPath << '\n';
         return 1;
     }
 
     std::stringstream source;
     source << input.rdbuf();
+
+    const std::string irPath = nativeMode
+        ? outputPath + ".lovec-tmp.ll"
+        : outputPath;
+
+    if (nativeMode) {
+        std::error_code error;
+
+        if (std::filesystem::exists(irPath, error) && !error) {
+            std::cerr
+                << "Temporary LLVM IR file already exists: "
+                << irPath << '\n';
+            return 1;
+        }
+
+        if (pathsReferToSameFile(inputPath, irPath)) {
+            std::cerr
+                << "Temporary output cannot overwrite the source file.\n";
+            return 1;
+        }
+    }
 
     try {
         lovec1::Lexer lexer(source.str());
@@ -35,22 +114,146 @@ int main(int argc, char** argv) {
         lovec1::CodeGenerator generator("LoveC_Module");
 
         if (!generator.generate(program)) {
-            for (const auto& error : generator.errors())
-                std::cerr << "LoveC error: " << error << '\n';
+            for (const auto& error : generator.errors()) {
+                std::cerr << "LoveC error: "
+                          << error << '\n';
+            }
             return 1;
         }
 
-        if (!generator.writeIR(outputPath)) {
+        if (!generator.writeIR(irPath)) {
             std::cerr << "Cannot write LLVM IR file: "
-                      << outputPath << '\n';
+                      << irPath << '\n';
+            std::remove(irPath.c_str());
             return 1;
         }
 
-        std::cout << "LLVM IR generated: " << outputPath << '\n';
+        if (!nativeMode) {
+            std::cout << "LLVM IR generated: "
+                      << outputPath << '\n';
+            return 0;
+        }
+
+        auto clangPath = llvm::sys::findProgramByName("clang");
+
+        if (!clangPath) {
+            std::remove(irPath.c_str());
+            std::cerr
+                << "Cannot find Clang. "
+                << "Make sure clang is installed and in PATH.\n";
+            return 1;
+        }
+
+        llvm::SmallVector<llvm::StringRef, 4> arguments;
+        arguments.push_back(*clangPath);
+        arguments.push_back(irPath);
+        arguments.push_back("-o");
+        arguments.push_back(outputPath);
+
+        std::string errorMessage;
+        bool executionFailed = false;
+
+        const int result = llvm::sys::ExecuteAndWait(
+            *clangPath,
+            arguments,
+            std::nullopt,
+            {},
+            0,
+            0,
+            &errorMessage,
+            &executionFailed
+        );
+
+        std::remove(irPath.c_str());
+
+        if (executionFailed || result != 0) {
+            std::cerr << "Native compilation failed.\n";
+
+            if (!errorMessage.empty()) {
+                std::cerr << errorMessage << '\n';
+            }
+
+            return 1;
+        }
+
+        std::cout << "Native executable generated: "
+                  << outputPath << '\n';
+
         return 0;
+
     } catch (const std::exception& error) {
+        if (nativeMode) {
+            std::remove(irPath.c_str());
+        }
+
         std::cerr << "LoveC compiler error: "
                   << error.what() << '\n';
+
         return 1;
     }
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 2) {
+        const std::string option = argv[1];
+
+        if (option == "--help" || option == "-h") {
+            printHelp();
+            return 0;
+        }
+
+        if (option == "--version" || option == "-v") {
+            std::cout << "LoveC Compiler "
+                      << LOVEC_VERSION << '\n';
+            return 0;
+        }
+    }
+
+    if (argc < 2 || argc > 4) {
+        std::cerr << "Invalid arguments. Use 'lovec1 --help'.\n";
+        return 1;
+    }
+
+    const std::string inputPath = argv[1];
+
+    bool nativeMode = false;
+    std::string outputPath;
+
+    if (argc == 2) {
+        outputPath = inputPath + ".ll";
+    } else if (argc == 3) {
+        const std::string argument = argv[2];
+
+        if (!argument.empty() && argument[0] == '-') {
+            std::cerr
+                << "Invalid or incomplete option: "
+                << argument << '\n';
+            return 1;
+        }
+
+        outputPath = argument;
+    } else {
+        const std::string option = argv[2];
+
+        if (option == "-o") {
+            nativeMode = true;
+            outputPath = argv[3];
+        } else if (option == "--emit-llvm") {
+            outputPath = argv[3];
+        } else {
+            std::cerr
+                << "Unknown option: " << option
+                << "\nUse 'lovec1 --help' for usage.\n";
+            return 1;
+        }
+    }
+
+    if (outputPath.empty()) {
+        std::cerr << "Output path cannot be empty.\n";
+        return 1;
+    }
+
+    return compile(inputPath, outputPath, nativeMode);
 }
