@@ -18,3 +18,69 @@ compiler/build/
 # Python cache
 __pycache__/
 *.pyc
+
+# CMake build directories
+build/
+cmake-build-*/
+
+# Native compiler artifacts
+*.o
+*.a
+*.so
+*.bc
+
+# Generated executables
+/compiler/lovec1/build/
+
+# LoveC generated example executables
+/compiler/lovec1/examples/concat_comparison
+/compiler/lovec1/examples/empty_string
+/compiler/lovec1/examples/functions
+/compiler/lovec1/examples/hello
+/compiler/lovec1/examples/input_test
+/compiler/lovec1/examples/logical_test
+/compiler/lovec1/examples/memory_function
+/compiler/lovec1/examples/memory_many
+/compiler/lovec1/examples/memory_nested
+/compiler/lovec1/examples/nested_string_concat
+/compiler/lovec1/examples/nested_test
+/compiler/lovec1/examples/short_circuit
+/compiler/lovec1/examples/short_circuit_true
+/compiler/lovec1/examples/string_assignment
+/compiler/lovec1/examples/string_comparison
+/compiler/lovec1/examples/string_concat
+/compiler/lovec1/examples/string_escapes
+/compiler/lovec1/examples/string_function
+/compiler/lovec1/examples/string_loop
+/compiler/lovec1/examples/string_test
+/compiler/lovec1/examples/types_test
+/compiler/lovec1/examples/while_test
+
+# Root-level LoveC test executables
+/break_test
+/continue_test
+/for_break
+/for_continue
+/for_loop
+/if_else
+/if_only
+/if_tests
+/message_test
+/nested_break
+/nested_for
+/scope_assignment
+/scope_basic
+/scope_shadow
+/short_circuit_runtime
+/short_circuit_test
+/string_test
+/while_false
+/while_loop
+
+# Generated LLVM IR from LoveC examples
+/compiler/lovec1/examples/*.ll
+
+# Generated LoveC test executables
+/compiler/lovec1/tests/lexer_test
+/compiler/lovec1/tests/parser_test
+/compiler/lovec1/tests/semantic_test

@@ -1,0 +1,17 @@
+love_fn main() -> int
+    first: string := "LoveC"
+    second: string := "LoveC"
+    third: string := "Other"
+
+    ? first == second
+        love_say "Strings match"
+    otherwise
+        love_say "Strings differ"
+    end
+
+    ? first != third
+        love_say "Strings are different"
+    end
+
+    love_return 0
+end

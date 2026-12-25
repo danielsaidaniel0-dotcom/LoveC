@@ -1,0 +1,9 @@
+love_fn main() -> int
+    first: string := "Hello, "
+    second: string := "LoveC!"
+    combined := first + second
+
+    love_say combined
+
+    love_return 0
+end

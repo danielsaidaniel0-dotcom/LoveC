@@ -1,0 +1,19 @@
+love_fn main() -> int
+    first := "Love"
+    second := "C"
+
+    combined := first + second
+    expected := "LoveC"
+
+    ? combined == expected
+        love_say "Concatenation comparison passed"
+    otherwise
+        love_say "Concatenation comparison failed"
+    end
+
+    ? combined != "Other"
+        love_say "Inequality comparison passed"
+    end
+
+    love_return 0
+end

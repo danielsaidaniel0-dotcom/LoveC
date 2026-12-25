@@ -1,0 +1,11 @@
+love_fn main() -> int
+    first := "Love"
+    second := "C"
+    third := " 0.6.0"
+
+    result := first + second + third
+
+    love_say result
+
+    love_return 0
+end

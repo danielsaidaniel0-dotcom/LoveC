@@ -1,0 +1,11 @@
+love_fn main() -> int
+    age: int := 15
+
+    ? age > 10
+        love_say "Hello from LoveC!"
+    otherwise
+        love_say "Welcome!"
+    end
+
+    love_return 0
+end

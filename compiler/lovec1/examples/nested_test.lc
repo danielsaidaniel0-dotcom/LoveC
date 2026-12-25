@@ -1,0 +1,15 @@
+love_fn main() -> int
+    age: int := 15
+
+    ? age >= 13
+        ? age < 18
+            love_say "Teenager"
+        otherwise
+            love_say "Adult"
+        end
+    otherwise
+        love_say "Child"
+    end
+
+    love_return 0
+end

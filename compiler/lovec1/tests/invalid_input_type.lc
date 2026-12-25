@@ -1,0 +1,5 @@
+love_fn main() -> int
+    name: string := "LoveC"
+    love_read name
+    love_return 0
+end

@@ -1,0 +1,22 @@
+love_fn is_even(n: int) -> int
+    ? n == 0
+        love_return 1
+    otherwise
+        love_return is_odd(n - 1)
+    end
+end
+
+love_fn is_odd(n: int) -> int
+    ? n == 0
+        love_return 0
+    otherwise
+        love_return is_even(n - 1)
+    end
+end
+
+love_fn main() -> int
+    love_say is_even(8)
+    love_say is_odd(7)
+    love_say is_even(7)
+    love_return 0
+end

@@ -1,0 +1,1161 @@
+#include "codegen.hpp"
+#include "semantic.hpp"
+
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+
+#include <llvm/IR/BasicBlock.h>
+#include <llvm/IR/Constants.h>
+#include <llvm/IR/DerivedTypes.h>
+#include <llvm/IR/Function.h>
+#include <llvm/IR/GlobalVariable.h>
+#include <llvm/IR/Verifier.h>
+#include <llvm/Support/raw_ostream.h>
+
+namespace lovec1 {
+
+CodeGenerator::CodeGenerator(std::string moduleName)
+    : module(std::make_unique<llvm::Module>(moduleName, context)),
+      builder(context) {}
+
+void CodeGenerator::report(const std::string& message) {
+    diagnostics.push_back(message);
+}
+
+const std::vector<std::string>& CodeGenerator::errors() const {
+    return diagnostics;
+}
+
+llvm::Type* CodeGenerator::llvmType(const std::string& type) {
+    if (type == "int")
+        return llvm::Type::getInt64Ty(context);
+    if (type == "float")
+        return llvm::Type::getDoubleTy(context);
+    if (type == "bool")
+        return llvm::Type::getInt1Ty(context);
+    if (type == "string")
+        return llvm::PointerType::getUnqual(context);
+
+    report("Unsupported LoveC type: " + type);
+    return nullptr;
+}
+
+llvm::AllocaInst* CodeGenerator::createEntryAlloca(
+    llvm::Type* type,
+    const std::string& name
+) {
+    llvm::IRBuilder<> entryBuilder(
+        &currentFunction->getEntryBlock(),
+        currentFunction->getEntryBlock().begin()
+    );
+
+    return entryBuilder.CreateAlloca(type, nullptr, name);
+}
+
+void CodeGenerator::pushScope() {
+    scopes.emplace_back();
+}
+
+void CodeGenerator::popScope() {
+    if (!scopes.empty())
+        scopes.pop_back();
+}
+
+CodeGenerator::VariableInfo* CodeGenerator::findVariableInfo(
+    const std::string& name
+) {
+    for (auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
+        auto found = scope->find(name);
+        if (found != scope->end())
+            return &found->second;
+    }
+    return nullptr;
+}
+
+llvm::Value* CodeGenerator::findVariable(const std::string& name) {
+    VariableInfo* info = findVariableInfo(name);
+
+    if (!info) {
+        report("Unknown variable during code generation: " + name);
+        return nullptr;
+    }
+
+    return builder.CreateLoad(
+        info->storage->getAllocatedType(),
+        info->storage,
+        name + ".value"
+    );
+}
+
+bool CodeGenerator::declareFunctions(const Node& program) {
+    for (const Node& node : program.children) {
+        if (node.type != NodeType::Function)
+            continue;
+
+        if (functions.count(node.name)) {
+            report("Duplicate function: " + node.name);
+            continue;
+        }
+
+        llvm::Type* returnType = llvmType(node.returnType);
+        if (!returnType)
+            continue;
+
+        std::vector<llvm::Type*> parameterTypes;
+
+        for (const auto& parameter : node.parameters) {
+            llvm::Type* type = llvmType(parameter.second);
+            if (!type)
+                break;
+            parameterTypes.push_back(type);
+        }
+
+        if (parameterTypes.size() != node.parameters.size())
+            continue;
+
+        auto* functionType = llvm::FunctionType::get(
+            returnType,
+            parameterTypes,
+            false
+        );
+
+        llvm::Function* function = llvm::Function::Create(
+            functionType,
+            llvm::Function::ExternalLinkage,
+            node.name,
+            module.get()
+        );
+
+        functions[node.name] = function;
+    }
+
+    return diagnostics.empty();
+}
+
+
+bool CodeGenerator::initializeMemoryManager() {
+    auto* pointerType = llvm::PointerType::getUnqual(context);
+    auto* sizeType = llvm::Type::getInt64Ty(context);
+    auto* voidType = llvm::Type::getVoidTy(context);
+
+    mallocFunction = module->getOrInsertFunction(
+        "malloc",
+        llvm::FunctionType::get(
+            pointerType, {sizeType}, false
+        )
+    );
+
+    freeFunction = module->getOrInsertFunction(
+        "free",
+        llvm::FunctionType::get(
+            voidType, {pointerType}, false
+        )
+    );
+
+    abortFunction = module->getOrInsertFunction(
+        "abort",
+        llvm::FunctionType::get(voidType, false)
+    );
+
+    allocationNodeType = llvm::StructType::get(
+        context, {pointerType, pointerType}
+    );
+
+    allocationListHead = module->getNamedGlobal("lovec_allocations");
+
+    if (!allocationListHead) {
+        allocationListHead = new llvm::GlobalVariable(
+            *module,
+            pointerType,
+            false,
+            llvm::GlobalValue::InternalLinkage,
+            llvm::ConstantPointerNull::get(pointerType),
+            "lovec_allocations"
+        );
+    } else {
+        allocationListHead->setInitializer(
+            llvm::ConstantPointerNull::get(pointerType)
+        );
+    }
+
+    auto* cleanupType = llvm::FunctionType::get(
+        voidType, false
+    );
+
+    cleanupFunction = llvm::Function::Create(
+        cleanupType,
+        llvm::Function::InternalLinkage,
+        "lovec_cleanup",
+        module.get()
+    );
+
+    llvm::BasicBlock* entry = llvm::BasicBlock::Create(
+        context, "entry", cleanupFunction
+    );
+
+    llvm::BasicBlock* loop = llvm::BasicBlock::Create(
+        context, "cleanup.loop", cleanupFunction
+    );
+
+    llvm::BasicBlock* body = llvm::BasicBlock::Create(
+        context, "cleanup.body", cleanupFunction
+    );
+
+    llvm::BasicBlock* done = llvm::BasicBlock::Create(
+        context, "cleanup.done", cleanupFunction
+    );
+
+    llvm::IRBuilder<> cleanupBuilder(entry);
+
+    llvm::Value* initialHead = cleanupBuilder.CreateLoad(
+        pointerType, allocationListHead, "initial.head"
+    );
+
+    cleanupBuilder.CreateBr(loop);
+
+    cleanupBuilder.SetInsertPoint(loop);
+
+    auto* current = cleanupBuilder.CreatePHI(
+        pointerType, 2, "current.node"
+    );
+
+    current->addIncoming(initialHead, entry);
+
+    llvm::Value* isNotNull = cleanupBuilder.CreateICmpNE(
+        current,
+        llvm::ConstantPointerNull::get(pointerType),
+        "has.allocation"
+    );
+
+    cleanupBuilder.CreateCondBr(isNotNull, body, done);
+
+    cleanupBuilder.SetInsertPoint(body);
+
+    llvm::Value* bufferAddress = cleanupBuilder.CreateStructGEP(
+        allocationNodeType, current, 0
+    );
+
+    llvm::Value* nextAddress = cleanupBuilder.CreateStructGEP(
+        allocationNodeType, current, 1
+    );
+
+    llvm::Value* buffer = cleanupBuilder.CreateLoad(
+        pointerType, bufferAddress, "buffer"
+    );
+
+    llvm::Value* next = cleanupBuilder.CreateLoad(
+        pointerType, nextAddress, "next"
+    );
+
+    cleanupBuilder.CreateCall(freeFunction, {buffer});
+    cleanupBuilder.CreateCall(freeFunction, {current});
+    cleanupBuilder.CreateBr(loop);
+
+    current->addIncoming(next, body);
+
+    cleanupBuilder.SetInsertPoint(done);
+    cleanupBuilder.CreateRetVoid();
+
+    return true;
+}
+
+llvm::Value* CodeGenerator::allocateMemory(
+    llvm::Value* size,
+    const std::string& name
+) {
+    llvm::Value* allocation = builder.CreateCall(
+        mallocFunction, {size}, name
+    );
+
+    auto* failure = llvm::BasicBlock::Create(
+        context, name + ".failure", currentFunction
+    );
+
+    auto* success = llvm::BasicBlock::Create(
+        context, name + ".success", currentFunction
+    );
+
+    llvm::Value* isNull = builder.CreateICmpEQ(
+        allocation,
+        llvm::ConstantPointerNull::get(
+            llvm::PointerType::getUnqual(context)
+        ),
+        name + ".isnull"
+    );
+
+    builder.CreateCondBr(isNull, failure, success);
+
+    builder.SetInsertPoint(failure);
+    builder.CreateCall(abortFunction);
+    builder.CreateUnreachable();
+
+    builder.SetInsertPoint(success);
+    return allocation;
+}
+
+void CodeGenerator::registerAllocation(llvm::Value* buffer) {
+    auto* pointerType = llvm::PointerType::getUnqual(context);
+    auto* sizeType = llvm::Type::getInt64Ty(context);
+
+    const auto nodeSize =
+        module->getDataLayout()
+            .getTypeAllocSize(allocationNodeType)
+            .getFixedValue();
+
+    llvm::Value* node = allocateMemory(
+        llvm::ConstantInt::get(sizeType, nodeSize),
+        "allocation.node"
+    );
+
+    llvm::Value* bufferAddress = builder.CreateStructGEP(
+        allocationNodeType, node, 0
+    );
+
+    llvm::Value* nextAddress = builder.CreateStructGEP(
+        allocationNodeType, node, 1
+    );
+
+    llvm::Value* previousHead = builder.CreateLoad(
+        pointerType, allocationListHead, "previous.head"
+    );
+
+    builder.CreateStore(buffer, bufferAddress);
+    builder.CreateStore(previousHead, nextAddress);
+    builder.CreateStore(node, allocationListHead);
+}
+
+bool CodeGenerator::generate(const Node& program) {
+    diagnostics.clear();
+    functions.clear();
+    scopes.clear();
+    module->getFunctionList().clear();
+
+    if (program.type != NodeType::Program) {
+        report("Expected a LoveC program AST.");
+        return false;
+    }
+
+    SemanticAnalyzer semantic;
+    if (!semantic.analyze(program)) {
+        for (const auto& error : semantic.errors())
+            report("Semantic error: " + error);
+        return false;
+    }
+
+    if (!initializeMemoryManager())
+        return false;
+
+    auto* pointerType = llvm::PointerType::getUnqual(context);
+    auto* printfType = llvm::FunctionType::get(
+        llvm::Type::getInt32Ty(context),
+        {pointerType},
+        true
+    );
+
+    printfFunction = module->getOrInsertFunction("printf", printfType);
+
+    auto* scanfType = llvm::FunctionType::get(
+        llvm::Type::getInt32Ty(context), {pointerType}, true
+    );
+    scanfFunction = module->getOrInsertFunction("scanf", scanfType);
+
+    auto* exitType = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::Type::getInt32Ty(context)}, false
+    );
+    exitFunction = module->getOrInsertFunction("exit", exitType);
+
+    if (!declareFunctions(program))
+        return false;
+
+    for (const Node& node : program.children) {
+        if (node.type == NodeType::Function)
+            generateFunction(node);
+    }
+
+    if (!diagnostics.empty())
+        return false;
+
+    std::string verification;
+    llvm::raw_string_ostream stream(verification);
+
+    if (llvm::verifyModule(*module, &stream)) {
+        stream.flush();
+        report("LLVM verification failed:\n" + verification);
+        return false;
+    }
+
+    return true;
+}
+
+bool CodeGenerator::generateFunction(const Node& node) {
+    auto found = functions.find(node.name);
+    if (found == functions.end()) {
+        report("Function was not registered: " + node.name);
+        return false;
+    }
+
+    currentFunction = found->second;
+
+    auto* entry = llvm::BasicBlock::Create(
+        context,
+        "entry",
+        currentFunction
+    );
+
+    builder.SetInsertPoint(entry);
+    pushScope();
+
+    std::size_t index = 0;
+
+    for (llvm::Argument& argument : currentFunction->args()) {
+        const auto& parameter = node.parameters[index];
+        argument.setName(parameter.first);
+
+        llvm::AllocaInst* storage = createEntryAlloca(
+            argument.getType(),
+            parameter.first
+        );
+
+        builder.CreateStore(&argument, storage);
+
+        scopes.back()[parameter.first] = {
+            storage,
+            parameter.second
+        };
+
+        ++index;
+    }
+
+    generateStatements(node.children);
+
+    if (!isTerminated()) {
+        report(
+            "Function '" + node.name +
+            "' can reach its end without love_return."
+        );
+        builder.CreateUnreachable();
+    }
+
+    popScope();
+    currentFunction = nullptr;
+    return diagnostics.empty();
+}
+
+bool CodeGenerator::isTerminated() const {
+    llvm::BasicBlock* block = builder.GetInsertBlock();
+
+    return block &&
+           !block->empty() &&
+           block->back().isTerminator();
+}
+
+bool CodeGenerator::generateStatements(
+    const std::vector<Node>& statements
+) {
+    for (const Node& node : statements) {
+        if (isTerminated())
+            break;
+
+        if (!generateStatement(node))
+            return false;
+    }
+
+    return diagnostics.empty();
+}
+
+bool CodeGenerator::generateStatement(const Node& node) {
+    switch (node.type) {
+        case NodeType::Import:
+            return true;
+
+        case NodeType::Variable: {
+            if (node.children.empty()) {
+                report("Variable has no initializer: " + node.name);
+                return false;
+            }
+
+            llvm::Value* value = generateExpression(node.children[0]);
+            if (!value)
+                return false;
+
+            llvm::Type* type = value->getType();
+            llvm::AllocaInst* storage =
+                createEntryAlloca(type, node.name);
+
+            builder.CreateStore(value, storage);
+
+            std::string typeName = node.returnType;
+            if (typeName.empty()) {
+                if (type->isIntegerTy(64))
+                    typeName = "int";
+                else if (type->isDoubleTy())
+                    typeName = "float";
+                else if (type->isIntegerTy(1))
+                    typeName = "bool";
+                else if (type->isPointerTy())
+                    typeName = "string";
+            }
+
+            scopes.back()[node.name] = {storage, typeName};
+            return true;
+        }
+
+        case NodeType::Assignment: {
+            if (node.children.empty()) {
+                report("Assignment has no value: " + node.name);
+                return false;
+            }
+
+            VariableInfo* variable = findVariableInfo(node.name);
+            if (!variable) {
+                report("Unknown variable: " + node.name);
+                return false;
+            }
+
+            llvm::Value* value = generateExpression(node.children[0]);
+            if (!value)
+                return false;
+
+            if (value->getType() != variable->storage->getAllocatedType()) {
+                report("Assignment type mismatch: " + node.name);
+                return false;
+            }
+
+            builder.CreateStore(value, variable->storage);
+            return true;
+        }
+
+        case NodeType::Input: {
+            VariableInfo* variable = findVariableInfo(node.name);
+
+            if (!variable || variable->type != "int") {
+                report("Invalid integer input target: " + node.name);
+                return false;
+            }
+
+            llvm::Value* format = builder.CreateGlobalString("%lld");
+
+            llvm::Value* result = builder.CreateCall(
+                scanfFunction,
+                {format, variable->storage},
+                "input.result"
+            );
+
+            llvm::Value* valid = builder.CreateICmpEQ(
+                result,
+                llvm::ConstantInt::get(
+                    llvm::Type::getInt32Ty(context), 1
+                ),
+                "input.valid"
+            );
+
+            auto* validBlock = llvm::BasicBlock::Create(
+                context, "input.valid", currentFunction
+            );
+            auto* invalidBlock = llvm::BasicBlock::Create(
+                context, "input.invalid", currentFunction
+            );
+
+            builder.CreateCondBr(valid, validBlock, invalidBlock);
+
+            builder.SetInsertPoint(invalidBlock);
+            llvm::Value* message =
+                builder.CreateGlobalString("Invalid integer input.\n");
+            builder.CreateCall(printfFunction, {message});
+            builder.CreateCall(
+                exitFunction,
+                {llvm::ConstantInt::get(
+                    llvm::Type::getInt32Ty(context), 1
+                )}
+            );
+            builder.CreateUnreachable();
+
+            builder.SetInsertPoint(validBlock);
+            return true;
+        }
+
+        case NodeType::Output: {
+            if (node.children.empty()) {
+                report("love_say requires a value.");
+                return false;
+            }
+
+            llvm::Value* value = generateExpression(node.children[0]);
+            if (!value)
+                return false;
+
+            std::string format;
+
+            if (value->getType()->isIntegerTy(64)) {
+                format = "%lld\n";
+            } else if (value->getType()->isDoubleTy()) {
+                format = "%.15g\n";
+            } else if (value->getType()->isIntegerTy(1)) {
+                format = "%d\n";
+                value = builder.CreateZExt(
+                    value,
+                    llvm::Type::getInt32Ty(context)
+                );
+            } else if (value->getType()->isPointerTy()) {
+                format = "%s\n";
+            } else {
+                report("Unsupported value type in love_say.");
+                return false;
+            }
+
+            llvm::Value* formatValue =
+                builder.CreateGlobalString(format);
+
+            builder.CreateCall(printfFunction, {formatValue, value});
+            return true;
+        }
+
+        case NodeType::Return: {
+            if (node.children.empty()) {
+                report("love_return requires a value.");
+                return false;
+            }
+
+            llvm::Value* value = generateExpression(node.children[0]);
+            if (!value)
+                return false;
+
+            if (currentFunction &&
+                currentFunction->getName() == "main") {
+                builder.CreateCall(cleanupFunction);
+            }
+
+            builder.CreateRet(value);
+            return true;
+        }
+
+        case NodeType::Call:
+            return generateCall(node) != nullptr;
+
+        case NodeType::Condition: {
+            if (node.children.size() < 2) {
+                report("Invalid condition AST.");
+                return false;
+            }
+
+            llvm::Value* condition =
+                generateExpression(node.children[0]);
+
+            if (!condition || !condition->getType()->isIntegerTy(1)) {
+                report("Condition must produce a boolean.");
+                return false;
+            }
+
+            auto* thenBlock = llvm::BasicBlock::Create(
+                context, "if.then", currentFunction
+            );
+
+            auto* elseBlock = llvm::BasicBlock::Create(
+                context, "if.else", currentFunction
+            );
+
+            auto* mergeBlock = llvm::BasicBlock::Create(
+                context, "if.end", currentFunction
+            );
+
+            builder.CreateCondBr(condition, thenBlock, elseBlock);
+
+            builder.SetInsertPoint(thenBlock);
+            pushScope();
+            generateStatements(node.children[1].children);
+            popScope();
+
+            bool thenTerminated = isTerminated();
+            if (!thenTerminated)
+                builder.CreateBr(mergeBlock);
+
+            builder.SetInsertPoint(elseBlock);
+
+            if (node.children.size() >= 3) {
+                pushScope();
+                generateStatements(node.children[2].children);
+                popScope();
+            }
+
+            bool elseTerminated = isTerminated();
+            if (!elseTerminated)
+                builder.CreateBr(mergeBlock);
+
+            builder.SetInsertPoint(mergeBlock);
+
+            if (thenTerminated && elseTerminated)
+                builder.CreateUnreachable();
+
+            return true;
+        }
+
+        case NodeType::WhileLoop: {
+            if (node.children.empty()) {
+                report("Invalid while-loop AST.");
+                return false;
+            }
+
+            auto* conditionBlock = llvm::BasicBlock::Create(
+                context, "while.condition", currentFunction
+            );
+
+            auto* bodyBlock = llvm::BasicBlock::Create(
+                context, "while.body", currentFunction
+            );
+
+            auto* afterBlock = llvm::BasicBlock::Create(
+                context, "while.end", currentFunction
+            );
+
+            builder.CreateBr(conditionBlock);
+            builder.SetInsertPoint(conditionBlock);
+
+            llvm::Value* condition =
+                generateExpression(node.children[0]);
+
+            if (!condition || !condition->getType()->isIntegerTy(1)) {
+                report("While condition must be boolean.");
+                builder.CreateBr(afterBlock);
+                builder.SetInsertPoint(afterBlock);
+                return false;
+            }
+
+            builder.CreateCondBr(condition, bodyBlock, afterBlock);
+
+            builder.SetInsertPoint(bodyBlock);
+            pushScope();
+
+            loopTargets.emplace_back(conditionBlock, afterBlock);
+
+            std::vector<Node> body(
+                node.children.begin() + 1,
+                node.children.end()
+            );
+
+            generateStatements(body);
+
+            loopTargets.pop_back();
+            popScope();
+
+            if (!isTerminated())
+                builder.CreateBr(conditionBlock);
+
+            builder.SetInsertPoint(afterBlock);
+            return true;
+        }
+
+        case NodeType::Break:
+            if (loopTargets.empty()) {
+                report("love_break used outside a loop.");
+                return false;
+            }
+
+            builder.CreateBr(loopTargets.back().second);
+            return true;
+
+        case NodeType::Continue:
+            if (loopTargets.empty()) {
+                report("love_continue used outside a loop.");
+                return false;
+            }
+
+            builder.CreateBr(loopTargets.back().first);
+            return true;
+
+        case NodeType::Program:
+            pushScope();
+            generateStatements(node.children);
+            popScope();
+            return true;
+
+        default:
+            report("Unsupported statement in LLVM backend.");
+            return false;
+    }
+}
+
+llvm::Value* CodeGenerator::generateExpression(const Node& node) {
+    switch (node.type) {
+        case NodeType::Literal: {
+            if (node.literalType == "int") {
+                try {
+                    long long value = std::stoll(node.value);
+                    return llvm::ConstantInt::getSigned(
+                        llvm::Type::getInt64Ty(context),
+                        value
+                    );
+                } catch (...) {
+                    report("Invalid integer literal: " + node.value);
+                    return nullptr;
+                }
+            }
+
+            if (node.literalType == "float") {
+                try {
+                    double value = std::stod(node.value);
+                    return llvm::ConstantFP::get(
+                        llvm::Type::getDoubleTy(context),
+                        value
+                    );
+                } catch (...) {
+                    report("Invalid float literal: " + node.value);
+                    return nullptr;
+                }
+            }
+
+            if (node.literalType == "bool") {
+                return llvm::ConstantInt::get(
+                    llvm::Type::getInt1Ty(context),
+                    node.value == "true"
+                );
+            }
+
+            if (node.literalType == "string")
+                return builder.CreateGlobalString(node.value);
+
+            report("Unknown literal type: " + node.literalType);
+            return nullptr;
+        }
+
+        case NodeType::Identifier:
+            return findVariable(node.name);
+
+        case NodeType::Unary: {
+            if (node.children.empty()) {
+                report("Invalid unary expression.");
+                return nullptr;
+            }
+
+            llvm::Value* value =
+                generateExpression(node.children[0]);
+
+            if (!value)
+                return nullptr;
+
+            if (node.operation == "-") {
+                if (value->getType()->isDoubleTy())
+                    return builder.CreateFNeg(value, "neg");
+                if (value->getType()->isIntegerTy(64))
+                    return builder.CreateNeg(value, "neg");
+            }
+
+            if (node.operation == "!" &&
+                value->getType()->isIntegerTy(1)) {
+                return builder.CreateNot(value, "not");
+            }
+
+            report("Invalid unary operation: " + node.operation);
+            return nullptr;
+        }
+
+        case NodeType::Binary:
+            return generateBinary(node);
+
+        case NodeType::Call:
+            return generateCall(node);
+
+        default:
+            report("Unsupported expression in LLVM backend.");
+            return nullptr;
+    }
+}
+
+llvm::Value* CodeGenerator::generateBinary(const Node& node) {
+    if (node.children.size() != 2) {
+        report("Invalid binary expression.");
+        return nullptr;
+    }
+
+    // Handle logical operators before generating the right operand.
+    // This guarantees true short-circuit evaluation.
+    if (node.operation == "&&" || node.operation == "||") {
+        llvm::Value* left = generateExpression(node.children[0]);
+
+        if (!left)
+            return nullptr;
+
+        if (!left->getType()->isIntegerTy(1)) {
+            report("Logical operator requires boolean operands.");
+            return nullptr;
+        }
+
+        llvm::Function* function =
+            builder.GetInsertBlock()->getParent();
+
+        llvm::BasicBlock* leftBlock = builder.GetInsertBlock();
+
+        llvm::BasicBlock* rightBlock =
+            llvm::BasicBlock::Create(
+                context, "logic.right", function
+            );
+
+        llvm::BasicBlock* mergeBlock =
+            llvm::BasicBlock::Create(
+                context, "logic.merge", function
+            );
+
+        if (node.operation == "&&")
+            builder.CreateCondBr(left, rightBlock, mergeBlock);
+        else
+            builder.CreateCondBr(left, mergeBlock, rightBlock);
+
+        builder.SetInsertPoint(rightBlock);
+
+        llvm::Value* right =
+            generateExpression(node.children[1]);
+
+        if (!right)
+            return nullptr;
+
+        if (!right->getType()->isIntegerTy(1)) {
+            report("Logical operator requires boolean operands.");
+            return nullptr;
+        }
+
+        llvm::BasicBlock* actualRightBlock =
+            builder.GetInsertBlock();
+
+        bool rightReachesMerge = !actualRightBlock->hasTerminator();
+
+        if (rightReachesMerge)
+            builder.CreateBr(mergeBlock);
+
+        builder.SetInsertPoint(mergeBlock);
+
+        auto* result = builder.CreatePHI(
+            llvm::Type::getInt1Ty(context),
+            rightReachesMerge ? 2 : 1,
+            "logic.result"
+        );
+
+        llvm::Value* shortCircuitValue =
+            llvm::ConstantInt::get(
+                llvm::Type::getInt1Ty(context),
+                node.operation == "||" ? 1 : 0
+            );
+
+        result->addIncoming(shortCircuitValue, leftBlock);
+
+        if (rightReachesMerge)
+            result->addIncoming(right, actualRightBlock);
+
+        return result;
+    }
+
+    llvm::Value* left = generateExpression(node.children[0]);
+    llvm::Value* right = generateExpression(node.children[1]);
+
+    if (!left || !right)
+        return nullptr;
+
+    llvm::Type* leftType = left->getType();
+    llvm::Type* rightType = right->getType();
+
+    if (node.operation == "+" &&
+        leftType->isPointerTy() && rightType->isPointerTy()) {
+
+        auto* pointerType = llvm::PointerType::getUnqual(context);
+        auto* sizeType = llvm::Type::getInt64Ty(context);
+        auto* byteType = llvm::Type::getInt8Ty(context);
+
+        // Declare the C runtime functions.
+        auto strlenFunction = module->getOrInsertFunction(
+            "strlen",
+            llvm::FunctionType::get(
+                sizeType, {pointerType}, false
+            )
+        );
+
+        auto memcpyFunction = module->getOrInsertFunction(
+            "memcpy",
+            llvm::FunctionType::get(
+                pointerType,
+                {pointerType, pointerType, sizeType},
+                false
+            )
+        );
+
+        // Calculate the lengths of both strings.
+        llvm::Value* leftLength =
+            builder.CreateCall(strlenFunction, {left}, "left.length");
+
+        llvm::Value* rightLength =
+            builder.CreateCall(strlenFunction, {right}, "right.length");
+
+        // Allocate enough space for both strings and the null terminator.
+        llvm::Value* combinedLength =
+            builder.CreateAdd(leftLength, rightLength, "combined.length");
+
+        llvm::Value* allocationSize =
+            builder.CreateAdd(
+                combinedLength,
+                llvm::ConstantInt::get(sizeType, 1),
+                "allocation.size"
+            );
+
+        llvm::Value* buffer = allocateMemory(
+            allocationSize,
+            "concat.buffer"
+        );
+
+        // Copy the first string.
+        builder.CreateCall(
+            memcpyFunction,
+            {buffer, left, leftLength}
+        );
+
+        // Copy the second string, including its null terminator.
+        llvm::Value* secondDestination =
+            builder.CreateInBoundsGEP(
+                byteType,
+                buffer,
+                leftLength,
+                "second.destination"
+            );
+
+        llvm::Value* secondSize =
+            builder.CreateAdd(
+                rightLength,
+                llvm::ConstantInt::get(sizeType, 1)
+            );
+
+        builder.CreateCall(
+            memcpyFunction,
+            {secondDestination, right, secondSize}
+        );
+
+        registerAllocation(buffer);
+        return buffer;
+    }
+
+    if (node.operation == "==" || node.operation == "!=") {
+        if (leftType->isPointerTy() && rightType->isPointerTy()) {
+            auto* pointerType = llvm::PointerType::getUnqual(context);
+            auto* strcmpType = llvm::FunctionType::get(
+                llvm::Type::getInt32Ty(context),
+                {pointerType, pointerType},
+                false
+            );
+
+            auto strcmpFunction =
+                module->getOrInsertFunction("strcmp", strcmpType);
+
+            llvm::Value* result =
+                builder.CreateCall(strcmpFunction, {left, right});
+
+            llvm::Value* zero =
+                llvm::ConstantInt::get(
+                    llvm::Type::getInt32Ty(context), 0
+                );
+
+            return node.operation == "=="
+                ? builder.CreateICmpEQ(result, zero)
+                : builder.CreateICmpNE(result, zero);
+        }
+
+        if (leftType != rightType) {
+            if (leftType->isIntegerTy(64) && rightType->isDoubleTy())
+                left = builder.CreateSIToFP(left, rightType);
+            else if (leftType->isDoubleTy() && rightType->isIntegerTy(64))
+                right = builder.CreateSIToFP(right, leftType);
+            else {
+                report("Incompatible equality operands.");
+                return nullptr;
+            }
+        }
+
+        return node.operation == "=="
+            ? builder.CreateICmpEQ(left, right)
+            : builder.CreateICmpNE(left, right);
+    }
+
+    bool numeric =
+        (leftType->isIntegerTy(64) || leftType->isDoubleTy()) &&
+        (rightType->isIntegerTy(64) || rightType->isDoubleTy());
+
+    if (numeric && (leftType->isDoubleTy() || rightType->isDoubleTy())) {
+        if (leftType->isIntegerTy(64))
+            left = builder.CreateSIToFP(
+                left, llvm::Type::getDoubleTy(context)
+            );
+
+        if (rightType->isIntegerTy(64))
+            right = builder.CreateSIToFP(
+                right, llvm::Type::getDoubleTy(context)
+            );
+
+        if (node.operation == "+") return builder.CreateFAdd(left, right);
+        if (node.operation == "-") return builder.CreateFSub(left, right);
+        if (node.operation == "*") return builder.CreateFMul(left, right);
+        if (node.operation == "/") return builder.CreateFDiv(left, right);
+        if (node.operation == "<") return builder.CreateFCmpOLT(left, right);
+        if (node.operation == "<=") return builder.CreateFCmpOLE(left, right);
+        if (node.operation == ">") return builder.CreateFCmpOGT(left, right);
+        if (node.operation == ">=") return builder.CreateFCmpOGE(left, right);
+    }
+
+    if (numeric && leftType->isIntegerTy(64) &&
+        rightType->isIntegerTy(64)) {
+        if (node.operation == "+") return builder.CreateAdd(left, right);
+        if (node.operation == "-") return builder.CreateSub(left, right);
+        if (node.operation == "*") return builder.CreateMul(left, right);
+        if (node.operation == "/") return builder.CreateSDiv(left, right);
+        if (node.operation == "%") return builder.CreateSRem(left, right);
+        if (node.operation == "<") return builder.CreateICmpSLT(left, right);
+        if (node.operation == "<=") return builder.CreateICmpSLE(left, right);
+        if (node.operation == ">") return builder.CreateICmpSGT(left, right);
+        if (node.operation == ">=") return builder.CreateICmpSGE(left, right);
+    }
+
+    report("Unsupported binary operation: " + node.operation);
+    return nullptr;
+}
+
+llvm::Value* CodeGenerator::generateCall(const Node& node) {
+    auto found = functions.find(node.name);
+
+    if (found == functions.end()) {
+        report("Unknown function: " + node.name);
+        return nullptr;
+    }
+
+    llvm::Function* function = found->second;
+
+    if (function->arg_size() != node.children.size()) {
+        report("Incorrect argument count for function: " + node.name);
+        return nullptr;
+    }
+
+    std::vector<llvm::Value*> arguments;
+
+    for (const Node& argumentNode : node.children) {
+        llvm::Value* argument = generateExpression(argumentNode);
+        if (!argument)
+            return nullptr;
+        arguments.push_back(argument);
+    }
+
+    return builder.CreateCall(function, arguments, "call");
+}
+
+std::string CodeGenerator::ir() const {
+    std::string output;
+    llvm::raw_string_ostream stream(output);
+    module->print(stream, nullptr);
+    stream.flush();
+    return output;
+}
+
+bool CodeGenerator::writeIR(const std::string& path) const {
+    std::ofstream output(path);
+    if (!output)
+        return false;
+
+    output << ir();
+    return output.good();
+}
+
+}

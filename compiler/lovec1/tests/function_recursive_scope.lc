@@ -1,0 +1,13 @@
+love_fn sum_down(n: int, total: int) -> int
+    ? n <= 0
+        love_return total
+    otherwise
+        love_return sum_down(n - 1, total + n)
+    end
+end
+
+love_fn main() -> int
+    love_say sum_down(5, 0)
+    love_say sum_down(3, 10)
+    love_return 0
+end

@@ -1,0 +1,10 @@
+love_fn get_value() -> int
+    love_return 42
+    love_say "THIS MUST NOT APPEAR"
+    love_return 100
+end
+
+love_fn main() -> int
+    love_say get_value()
+    love_return 0
+end

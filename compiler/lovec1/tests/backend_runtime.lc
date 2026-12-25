@@ -1,0 +1,24 @@
+love_fn check() -> bool
+    love_say "RIGHT SIDE EXECUTED"
+    love_return true
+end
+
+love_fn main() -> int
+    first := false && check()
+    second := true || check()
+    third := true && check()
+    fourth := false || check()
+
+    message := "Love" + "C"
+    love_say message
+
+    ? first || second
+        love_say "SKIP TEST PASSED"
+    end
+
+    ? third && fourth
+        love_say "EXECUTION TEST PASSED"
+    end
+
+    love_return 0
+end

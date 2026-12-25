@@ -1,0 +1,9 @@
+love_fn main() -> int
+    language: string := "LoveC"
+    message: string := "Hello from "
+
+    love_say language
+    love_say message
+
+    love_return 0
+end

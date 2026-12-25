@@ -1,0 +1,10 @@
+love_fn main() -> int
+    count: int := 1
+
+    love_while count <= 5
+        love_say count
+        count = count + 1
+    end
+
+    love_return 0
+end

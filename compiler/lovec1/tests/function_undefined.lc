@@ -1,0 +1,4 @@
+love_fn main() -> int
+    result := missing_function()
+    love_return 0
+end

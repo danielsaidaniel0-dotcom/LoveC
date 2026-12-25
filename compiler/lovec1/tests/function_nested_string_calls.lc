@@ -1,0 +1,17 @@
+love_fn make_message() -> string
+    love_return "LoveC"
+end
+
+love_fn decorate(value: string) -> string
+    love_return "[" + value + "]"
+end
+
+love_fn add_prefix(value: string) -> string
+    love_return "Hello, " + value
+end
+
+love_fn main() -> int
+    result := decorate(add_prefix(make_message()))
+    love_say result
+    love_return 0
+end

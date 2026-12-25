@@ -1,0 +1,11 @@
+love_fn main() -> int
+    i: int := 0
+
+    love_while i < 10
+        message := "LoveC " + "Memory"
+        love_say message
+        i = i + 1
+    end
+
+    love_return 0
+end

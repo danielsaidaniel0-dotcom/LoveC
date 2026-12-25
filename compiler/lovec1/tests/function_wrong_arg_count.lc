@@ -1,0 +1,8 @@
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
+
+love_fn main() -> int
+    result := add(10)
+    love_return 0
+end

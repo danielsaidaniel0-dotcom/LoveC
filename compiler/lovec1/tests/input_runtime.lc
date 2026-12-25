@@ -1,0 +1,9 @@
+love_fn main() -> int
+    guess: int := 0
+
+    love_say "Enter a number:"
+    love_read guess
+    love_say guess
+
+    love_return 0
+end

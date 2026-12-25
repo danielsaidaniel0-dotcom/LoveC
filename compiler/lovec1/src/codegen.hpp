@@ -1,0 +1,88 @@
+#pragma once
+
+#include "parser.hpp"
+
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include <llvm/IR/IRBuilder.h>
+#include <llvm/IR/LLVMContext.h>
+#include <llvm/IR/Module.h>
+
+namespace lovec1 {
+
+class CodeGenerator {
+public:
+    explicit CodeGenerator(std::string moduleName = "LoveC");
+
+    bool generate(const Node& program);
+    std::string ir() const;
+    bool writeIR(const std::string& path) const;
+
+    const std::vector<std::string>& errors() const;
+
+private:
+    struct VariableInfo {
+        llvm::AllocaInst* storage;
+        std::string type;
+    };
+
+    using Scope = std::unordered_map<std::string, VariableInfo>;
+
+    llvm::LLVMContext context;
+    std::unique_ptr<llvm::Module> module;
+    llvm::IRBuilder<> builder;
+
+    std::unordered_map<std::string, llvm::Function*> functions;
+    std::vector<Scope> scopes;
+
+    // Each entry stores {continue target, break target}.
+    std::vector<std::pair<llvm::BasicBlock*, llvm::BasicBlock*>> loopTargets;
+
+    llvm::Function* currentFunction = nullptr;
+    llvm::FunctionCallee printfFunction;
+    llvm::FunctionCallee scanfFunction;
+    llvm::FunctionCallee exitFunction;
+    llvm::FunctionCallee mallocFunction;
+    llvm::FunctionCallee freeFunction;
+    llvm::FunctionCallee abortFunction;
+
+    llvm::GlobalVariable* allocationListHead = nullptr;
+    llvm::StructType* allocationNodeType = nullptr;
+    llvm::Function* cleanupFunction = nullptr;
+
+    std::vector<std::string> diagnostics;
+
+    void report(const std::string& message);
+    llvm::Type* llvmType(const std::string& type);
+    llvm::AllocaInst* createEntryAlloca(
+        llvm::Type* type,
+        const std::string& name
+    );
+
+    bool declareFunctions(const Node& program);
+    bool initializeMemoryManager();
+    void registerAllocation(llvm::Value* buffer);
+    llvm::Value* allocateMemory(
+        llvm::Value* size, const std::string& name
+    );
+    bool generateFunction(const Node& function);
+    bool generateStatements(const std::vector<Node>& statements);
+    bool generateStatement(const Node& node);
+
+    llvm::Value* generateExpression(const Node& node);
+    llvm::Value* generateBinary(const Node& node);
+    llvm::Value* generateCall(const Node& node);
+
+    llvm::Value* findVariable(const std::string& name);
+    VariableInfo* findVariableInfo(const std::string& name);
+
+    void pushScope();
+    void popScope();
+
+    bool isTerminated() const;
+};
+
+}

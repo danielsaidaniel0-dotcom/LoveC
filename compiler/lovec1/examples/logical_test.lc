@@ -1,0 +1,20 @@
+love_fn main() -> int
+    age: int := 15
+    active: bool := true
+
+    ? age >= 13 && active
+        love_say "Condition A passed"
+    end
+
+    ? age < 10 || active
+        love_say "Condition B passed"
+    end
+
+    ? !active
+        love_say "Inactive"
+    otherwise
+        love_say "Active"
+    end
+
+    love_return 0
+end

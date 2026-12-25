@@ -1,0 +1,20 @@
+love_fn main() -> int
+    secret: int := 7
+    guess: int := 5
+
+    love_say "LOVEC GUESS GAME"
+    love_say "Guess the secret number!"
+
+    love_while guess != secret
+        ? guess < secret
+            love_say "Too low!"
+        otherwise
+            love_say "Too high!"
+        end
+
+        guess = guess + 1
+    end
+
+    love_say "You win!"
+    love_return 0
+end

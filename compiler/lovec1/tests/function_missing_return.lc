@@ -1,0 +1,10 @@
+love_fn incomplete(flag: bool) -> int
+    ? flag
+        love_return 1
+    end
+end
+
+love_fn main() -> int
+    love_say 100
+    love_return 0
+end

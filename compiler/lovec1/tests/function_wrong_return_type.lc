@@ -1,0 +1,7 @@
+love_fn get_number() -> int
+    love_return "not an integer"
+end
+
+love_fn main() -> int
+    love_return 0
+end

@@ -1,0 +1,14 @@
+love_fn main() -> int
+    empty: string := ""
+    message: string := "LoveC"
+
+    first := empty + message
+    second := message + empty
+    third := empty + empty
+
+    love_say first
+    love_say second
+    love_say third
+
+    love_return 0
+end

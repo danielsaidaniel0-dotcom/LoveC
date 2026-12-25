@@ -1,0 +1,30 @@
+love_fn double_value(value: int) -> int
+    love_return value * 2
+end
+
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
+
+love_fn factorial(n: int) -> int
+    ? n <= 1
+        love_return 1
+    otherwise
+        love_return n * factorial(n - 1)
+    end
+end
+
+love_fn main() -> int
+    nested := add(double_value(5), double_value(10))
+    factorial_result := factorial(5)
+
+    first := add(1, 2)
+    second := add(10, 20)
+
+    love_say nested
+    love_say factorial_result
+    love_say first
+    love_say second
+
+    love_return 0
+end

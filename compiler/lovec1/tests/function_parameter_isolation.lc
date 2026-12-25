@@ -1,0 +1,13 @@
+love_fn double_value(value: int) -> int
+    love_return value * 2
+end
+
+love_fn add_ten(value: int) -> int
+    love_return value + 10
+end
+
+love_fn main() -> int
+    love_say double_value(5)
+    love_say add_ten(5)
+    love_return 0
+end

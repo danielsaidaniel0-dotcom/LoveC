@@ -1,0 +1,18 @@
+love_fn main() -> int
+    price: float := 19.5
+    tax: float := 2.5
+    total := price + tax
+
+    enabled: bool := true
+
+    love_say total
+    love_say enabled
+
+    ? enabled
+        love_say "System enabled"
+    otherwise
+        love_say "System disabled"
+    end
+
+    love_return 0
+end

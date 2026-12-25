@@ -1,0 +1,18 @@
+love_fn classify(value: int) -> int
+    ? value > 0
+        ? value > 10
+            love_return 2
+        otherwise
+            love_return 1
+        end
+    otherwise
+        love_return 0
+    end
+end
+
+love_fn main() -> int
+    love_say classify(15)
+    love_say classify(5)
+    love_say classify(-1)
+    love_return 0
+end

@@ -1,0 +1,413 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(LoveC06 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(LLVM REQUIRED CONFIG)
+
+message(STATUS "LoveC 0.6.0 development build")
+message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
+message(STATUS "LLVM directory: ${LLVM_DIR}")
+
+add_library(lovec1_frontend
+    src/lexer.cpp
+    src/parser.cpp
+    src/semantic.cpp
+)
+
+target_include_directories(lovec1_frontend
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_include_directories(lovec1_frontend SYSTEM PRIVATE
+    ${LLVM_INCLUDE_DIRS}
+)
+
+target_compile_definitions(lovec1_frontend PRIVATE
+    ${LLVM_DEFINITIONS}
+)
+
+llvm_map_components_to_libnames(LLVM_LIBS
+    Core
+    Support
+    Analysis
+)
+
+add_library(lovec1_codegen
+    src/codegen.cpp
+)
+
+target_include_directories(lovec1_codegen
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_include_directories(lovec1_codegen SYSTEM PRIVATE
+    ${LLVM_INCLUDE_DIRS}
+)
+
+target_compile_definitions(lovec1_codegen PRIVATE
+    ${LLVM_DEFINITIONS}
+)
+
+target_link_libraries(lovec1_codegen
+    PUBLIC lovec1_frontend
+    PRIVATE ${LLVM_LIBS}
+)
+
+add_executable(lovec1
+    src/main.cpp
+)
+
+target_link_libraries(lovec1
+    PRIVATE lovec1_codegen
+)
+
+# ==================================================
+# TESTING
+# ==================================================
+
+enable_testing()
+
+add_executable(lexer_test
+    tests/lexer_test.cpp
+)
+
+target_link_libraries(lexer_test PRIVATE lovec1_frontend)
+
+add_test(
+    NAME lexer_regression
+    COMMAND lexer_test
+)
+
+add_executable(parser_test
+    tests/parser_test.cpp
+)
+
+target_link_libraries(parser_test PRIVATE lovec1_frontend)
+
+add_test(
+    NAME parser_regression
+    COMMAND parser_test
+)
+
+add_executable(semantic_test
+    tests/semantic_test.cpp
+)
+
+target_link_libraries(semantic_test PRIVATE lovec1_frontend)
+
+add_test(
+    NAME semantic_regression
+    COMMAND semantic_test
+)
+
+add_executable(backend_test
+    tests/backend_test.cpp
+)
+
+target_link_libraries(backend_test PRIVATE lovec1_codegen)
+
+add_test(
+    NAME backend_regression
+    COMMAND backend_test
+)
+
+find_program(CLANG_EXECUTABLE NAMES clang REQUIRED)
+
+add_test(
+    NAME backend_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/backend_runtime.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/backend_runtime.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/backend_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/backend_runtime_test.cmake
+)
+
+add_test(
+    NAME loop_control_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/loop_control.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/loop_control_test.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/loop_control_test
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/loop_control_test.cmake
+)
+
+add_test(
+    NAME invalid_break_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_break.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_break.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_loop_control_test.cmake
+)
+
+add_test(
+    NAME invalid_continue_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_continue.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_continue.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_loop_control_test.cmake
+)
+
+
+# ==================================================
+# LOVE_READ INPUT TESTS
+# ==================================================
+
+add_test(
+    NAME input_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/input_runtime.lc
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/input_runtime.txt
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/input_runtime.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/input_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/input_runtime_test.cmake
+)
+
+add_test(
+    NAME invalid_input_undefined_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_undefined.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_input_undefined.ll
+        -DEXPECTED_MESSAGE=love_read
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_test.cmake
+)
+
+add_test(
+    NAME invalid_input_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_type.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_input_type.ll
+        -DEXPECTED_MESSAGE=love_read
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_test.cmake
+)
+
+add_test(
+    NAME invalid_input_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_runtime.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_input_runtime.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/invalid_input_runtime
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_runtime.txt
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid_input_runtime_test.cmake
+)
+
+
+# ==================================================
+# FUNCTION RUNTIME TESTS
+# ==================================================
+
+add_test(
+    NAME function_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_runtime.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_runtime.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_runtime_test.cmake
+)
+
+# ==================================================
+# FUNCTION ERROR-HANDLING TESTS
+# ==================================================
+
+add_test(
+    NAME function_wrong_arg_count_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_wrong_arg_count.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_wrong_arg_count.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME function_wrong_arg_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_wrong_arg_type.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_wrong_arg_type.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME function_undefined_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_undefined.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_undefined.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+add_test(
+    NAME function_wrong_return_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_wrong_return_type.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_wrong_return_type.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+# ==================================================
+# FUNCTION SCOPE AND PARAMETER ISOLATION TESTS
+# ==================================================
+
+add_test(
+    NAME function_same_local_names_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_same_local_names.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_same_local_names.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_same_local_names
+        "-DEXPECTED_OUTPUT=100\n200\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_parameter_isolation_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_parameter_isolation.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_parameter_isolation.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_parameter_isolation
+        "-DEXPECTED_OUTPUT=10\n15\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_recursive_scope_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_recursive_scope.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_recursive_scope.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_recursive_scope
+        "-DEXPECTED_OUTPUT=15\n16\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_scope_leak_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_leak.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_scope_leak.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+# ==================================================
+# FUNCTION RETURN BEHAVIOR TESTS
+# ==================================================
+
+add_test(
+    NAME function_nested_return_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_nested_return.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_nested_return.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_nested_return
+        "-DEXPECTED_OUTPUT=2\n1\n0\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_loop_return_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_loop_return.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_loop_return.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_loop_return
+        "-DEXPECTED_OUTPUT=3\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_after_return_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_after_return.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_after_return.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_after_return
+        "-DEXPECTED_OUTPUT=42\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_missing_return_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_missing_return.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_missing_return.ll
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+# ==================================================
+# FUNCTION EDGE-CASE TESTS
+# ==================================================
+
+add_test(
+    NAME function_forward_call_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_forward_call.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_forward_call.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_forward_call
+        "-DEXPECTED_OUTPUT=42\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_mutual_recursion_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_mutual_recursion.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_mutual_recursion.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_mutual_recursion
+        "-DEXPECTED_OUTPUT=1\n1\n0\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_multiple_returns_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_multiple_returns.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_multiple_returns.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_multiple_returns
+        "-DEXPECTED_OUTPUT=1\n0\n-1\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)
+
+add_test(
+    NAME function_nested_string_calls_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DCLANG=${CLANG_EXECUTABLE}
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_nested_string_calls.lc
+        -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_nested_string_calls.ll
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/function_nested_string_calls
+        "-DEXPECTED_OUTPUT=[Hello, LoveC]\n"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_scope_runtime_test.cmake
+)

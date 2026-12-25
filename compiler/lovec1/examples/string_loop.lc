@@ -1,0 +1,13 @@
+love_fn main() -> int
+    result: string := ""
+    count: int := 0
+
+    love_while count < 3
+        result = result + "LoveC "
+        count = count + 1
+    end
+
+    love_say result
+
+    love_return 0
+end

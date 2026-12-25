@@ -1,0 +1,13 @@
+love_fn first() -> int
+    secret := 123
+    love_return secret
+end
+
+love_fn second() -> int
+    love_return secret
+end
+
+love_fn main() -> int
+    love_say first()
+    love_return 0
+end

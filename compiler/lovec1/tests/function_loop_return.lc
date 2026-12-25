@@ -1,0 +1,18 @@
+love_fn find_value() -> int
+    n := 5
+
+    love_while n > 0
+        ? n == 3
+            love_return n
+        end
+
+        n = n - 1
+    end
+
+    love_return -1
+end
+
+love_fn main() -> int
+    love_say find_value()
+    love_return 0
+end

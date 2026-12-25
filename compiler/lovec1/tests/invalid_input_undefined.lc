@@ -1,0 +1,4 @@
+love_fn main() -> int
+    love_read unknown
+    love_return 0
+end

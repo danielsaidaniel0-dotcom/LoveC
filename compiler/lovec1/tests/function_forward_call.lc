@@ -1,0 +1,8 @@
+love_fn main() -> int
+    love_say double_value(21)
+    love_return 0
+end
+
+love_fn double_value(value: int) -> int
+    love_return value * 2
+end

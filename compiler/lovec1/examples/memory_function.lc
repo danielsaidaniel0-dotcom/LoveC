@@ -1,0 +1,15 @@
+love_fn make_message() -> string
+    message := "Hello, "
+    result := message + "LoveC!"
+    love_return result
+end
+
+love_fn main() -> int
+    first := make_message()
+    second := make_message()
+
+    love_say first
+    love_say second
+
+    love_return 0
+end

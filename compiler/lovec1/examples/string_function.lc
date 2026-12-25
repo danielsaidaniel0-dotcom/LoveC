@@ -1,0 +1,11 @@
+love_fn combine(first: string, second: string) -> string
+    result := first + second
+    love_return result
+end
+
+love_fn main() -> int
+    greeting := combine("Hello, ", "LoveC!")
+    love_say greeting
+
+    love_return 0
+end

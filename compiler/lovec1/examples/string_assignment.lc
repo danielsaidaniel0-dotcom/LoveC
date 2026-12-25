@@ -1,0 +1,9 @@
+love_fn main() -> int
+    message: string := "First message"
+    love_say message
+
+    message = "Second message"
+    love_say message
+
+    love_return 0
+end

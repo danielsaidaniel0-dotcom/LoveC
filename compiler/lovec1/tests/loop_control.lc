@@ -1,0 +1,41 @@
+love_fn main() -> int
+    i := 0
+
+    love_while i < 10
+        i = i + 1
+
+        ? i == 3
+            love_continue
+        end
+
+        ? i == 7
+            love_break
+        end
+
+        love_say i
+    end
+
+    outer := 0
+
+    love_while outer < 2
+        outer = outer + 1
+        inner := 0
+
+        love_while inner < 3
+            inner = inner + 1
+
+            ? inner == 2
+                love_continue
+            end
+
+            love_say inner
+        end
+
+        ? outer == 2
+            love_break
+        end
+    end
+
+    love_say "LOOP CONTROL PASSED"
+    love_return 0
+end

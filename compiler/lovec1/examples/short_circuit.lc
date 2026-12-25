@@ -1,0 +1,18 @@
+love_fn main() -> int
+    first := false && (10 / 0 > 1)
+    second := true || (10 / 0 > 1)
+
+    ? first
+        love_say "AND failed"
+    otherwise
+        love_say "AND passed"
+    end
+
+    ? second
+        love_say "OR passed"
+    otherwise
+        love_say "OR failed"
+    end
+
+    love_return 0
+end
