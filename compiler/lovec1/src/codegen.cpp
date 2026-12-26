@@ -279,7 +279,39 @@ bool CodeGenerator::initializeMemoryManager() {
     current->addIncoming(next, body);
 
     cleanupBuilder.SetInsertPoint(done);
+
+    // Reset the allocation list so cleanup is safe to call again.
+    cleanupBuilder.CreateStore(
+        llvm::ConstantPointerNull::get(pointerType),
+        allocationListHead
+    );
+
     cleanupBuilder.CreateRetVoid();
+
+    auto* int32Type = llvm::Type::getInt32Ty(context);
+    exitFunction = module->getOrInsertFunction(
+        "exit",
+        llvm::FunctionType::get(voidType, {int32Type}, false)
+    );
+
+    runtimeExitFunction = llvm::Function::Create(
+        llvm::FunctionType::get(voidType, {int32Type}, false),
+        llvm::Function::InternalLinkage,
+        "lovec_runtime_exit",
+        module.get()
+    );
+
+    auto* runtimeEntry = llvm::BasicBlock::Create(
+        context, "entry", runtimeExitFunction
+    );
+
+    llvm::IRBuilder<> runtimeBuilder(runtimeEntry);
+    llvm::Value* exitCode =
+        runtimeExitFunction->getArg(0);
+
+    runtimeBuilder.CreateCall(cleanupFunction);
+    runtimeBuilder.CreateCall(exitFunction, {exitCode});
+    runtimeBuilder.CreateUnreachable();
 
     return true;
 }
@@ -327,10 +359,36 @@ void CodeGenerator::registerAllocation(llvm::Value* buffer) {
             .getTypeAllocSize(allocationNodeType)
             .getFixedValue();
 
-    llvm::Value* node = allocateMemory(
-        llvm::ConstantInt::get(sizeType, nodeSize),
+    // Allocate the tracking node separately so the original buffer
+    // can be released if tracking-node allocation fails.
+    llvm::Value* node = builder.CreateCall(
+        mallocFunction,
+        {llvm::ConstantInt::get(sizeType, nodeSize)},
         "allocation.node"
     );
+
+    auto* failure = llvm::BasicBlock::Create(
+        context, "allocation.node.failure", currentFunction
+    );
+
+    auto* success = llvm::BasicBlock::Create(
+        context, "allocation.node.success", currentFunction
+    );
+
+    llvm::Value* isNull = builder.CreateICmpEQ(
+        node,
+        llvm::ConstantPointerNull::get(pointerType),
+        "allocation.node.isnull"
+    );
+
+    builder.CreateCondBr(isNull, failure, success);
+
+    builder.SetInsertPoint(failure);
+    builder.CreateCall(freeFunction, {buffer});
+    builder.CreateCall(abortFunction);
+    builder.CreateUnreachable();
+
+    builder.SetInsertPoint(success);
 
     llvm::Value* bufferAddress = builder.CreateStructGEP(
         allocationNodeType, node, 0
@@ -427,12 +485,6 @@ bool CodeGenerator::generate(const Node& program) {
         llvm::Type::getInt32Ty(context), {pointerType}, true
     );
     scanfFunction = module->getOrInsertFunction("scanf", scanfType);
-
-    auto* exitType = llvm::FunctionType::get(
-        llvm::Type::getVoidTy(context),
-        {llvm::Type::getInt32Ty(context)}, false
-    );
-    exitFunction = module->getOrInsertFunction("exit", exitType);
 
     auto* int32Type = llvm::Type::getInt32Ty(context);
     auto* int64Type = llvm::Type::getInt64Ty(context);
@@ -691,7 +743,7 @@ bool CodeGenerator::generateStatement(const Node& node) {
             builder.CreateCall(printfFunction, {message});
 
             builder.CreateCall(
-                exitFunction,
+                runtimeExitFunction,
                 {llvm::ConstantInt::get(
                     llvm::Type::getInt32Ty(context), 1
                 )}
@@ -1648,16 +1700,80 @@ llvm::Value* CodeGenerator::generateBinary(const Node& node) {
         llvm::Value* rightLength =
             builder.CreateCall(strlenFunction, {right}, "right.length");
 
-        // Allocate enough space for both strings and the null terminator.
-        llvm::Value* combinedLength =
-            builder.CreateAdd(leftLength, rightLength, "combined.length");
+        auto* addOverflow = llvm::Intrinsic::getOrInsertDeclaration(
+            module.get(),
+            llvm::Intrinsic::uadd_with_overflow,
+            {sizeType}
+        );
 
-        llvm::Value* allocationSize =
-            builder.CreateAdd(
+        // Check leftLength + rightLength for unsigned overflow.
+        llvm::Value* combinedResult = builder.CreateCall(
+            addOverflow,
+            {leftLength, rightLength},
+            "combined.checked"
+        );
+
+        llvm::Value* combinedLength = builder.CreateExtractValue(
+            combinedResult, 0, "combined.length"
+        );
+
+        llvm::Value* combinedOverflow = builder.CreateExtractValue(
+            combinedResult, 1, "combined.overflow"
+        );
+
+        auto* combinedFailure = llvm::BasicBlock::Create(
+            context, "concat.length.overflow", currentFunction
+        );
+
+        auto* combinedSuccess = llvm::BasicBlock::Create(
+            context, "concat.length.valid", currentFunction
+        );
+
+        builder.CreateCondBr(
+            combinedOverflow, combinedFailure, combinedSuccess
+        );
+
+        builder.SetInsertPoint(combinedFailure);
+        builder.CreateCall(abortFunction);
+        builder.CreateUnreachable();
+
+        builder.SetInsertPoint(combinedSuccess);
+
+        // Check the additional byte required for the null terminator.
+        llvm::Value* allocationResult = builder.CreateCall(
+            addOverflow,
+            {
                 combinedLength,
-                llvm::ConstantInt::get(sizeType, 1),
-                "allocation.size"
-            );
+                llvm::ConstantInt::get(sizeType, 1)
+            },
+            "allocation.checked"
+        );
+
+        llvm::Value* allocationSize = builder.CreateExtractValue(
+            allocationResult, 0, "allocation.size"
+        );
+
+        llvm::Value* allocationOverflow = builder.CreateExtractValue(
+            allocationResult, 1, "allocation.overflow"
+        );
+
+        auto* allocationFailure = llvm::BasicBlock::Create(
+            context, "concat.allocation.overflow", currentFunction
+        );
+
+        auto* allocationSuccess = llvm::BasicBlock::Create(
+            context, "concat.allocation.valid", currentFunction
+        );
+
+        builder.CreateCondBr(
+            allocationOverflow, allocationFailure, allocationSuccess
+        );
+
+        builder.SetInsertPoint(allocationFailure);
+        builder.CreateCall(abortFunction);
+        builder.CreateUnreachable();
+
+        builder.SetInsertPoint(allocationSuccess);
 
         llvm::Value* buffer = allocateMemory(
             allocationSize,

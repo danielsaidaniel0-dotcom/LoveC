@@ -45,6 +45,12 @@ cmake --build compiler/lovec1/build -j2
 ctest --test-dir compiler/lovec1/build --output-on-failure
 ```
 
+## Documentation
+
+- [LoveC Language Reference](docs/LANGUAGE.md)
+
 ## License
 
-License information will be added when the project license is finalized.
+LoveC is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 LoveC Project.

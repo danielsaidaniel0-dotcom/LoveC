@@ -30,9 +30,9 @@ execute_process(
     ERROR_VARIABLE run_error
 )
 
-if(run_result EQUAL 0)
+if(NOT run_result EQUAL 1)
     message(FATAL_ERROR
-        "Program unexpectedly accepted non-integer input.")
+        "Expected exit code 1 for invalid input, got: ${run_result}")
 endif()
 
 set(expected_output "Enter a number:\nInvalid integer input.\n")

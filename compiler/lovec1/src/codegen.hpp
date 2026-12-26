@@ -47,6 +47,7 @@ private:
     llvm::FunctionCallee printfFunction;
     llvm::FunctionCallee scanfFunction;
     llvm::FunctionCallee exitFunction;
+    llvm::Function* runtimeExitFunction = nullptr;
     llvm::FunctionCallee mallocFunction;
     llvm::FunctionCallee freeFunction;
     llvm::FunctionCallee abortFunction;

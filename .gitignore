@@ -87,3 +87,12 @@ cmake-build-*/
 
 # Local LoveC development backups
 /lovec-random-backup-*/
+
+# Local development backups
+*.bak
+
+# Documentation build artifacts
+/docs/_build/
+
+# Local compiler source backups
+*-backup
