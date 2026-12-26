@@ -39,7 +39,10 @@ private:
     bool statementAlwaysReturns(const Node& node) const;
 
     void analyzeStatement(const Node& node);
-    std::string analyzeExpression(const Node& node);
+    std::string analyzeExpression(
+        const Node& node,
+        const std::string& expectedType = {}
+    );
 
     bool declareVariable(
         const std::string& name,

@@ -1,0 +1,9 @@
+love_fn receive_numbers(values: array<int>) -> int
+    love_return love_count(values)
+end
+
+love_fn main() -> int
+    words := ["wrong", "type"]
+    result := receive_numbers(words)
+    love_return result
+end

@@ -1,0 +1,12 @@
+love_fn make_empty() -> array<int>
+    love_return []
+end
+
+love_fn count_values(values: array<int>) -> int
+    love_return love_count(values)
+end
+
+love_fn main() -> int
+    love_say count_values(make_empty())
+    love_return 0
+end

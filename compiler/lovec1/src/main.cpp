@@ -17,7 +17,7 @@
 
 namespace {
 
-constexpr const char* LOVEC_VERSION = "0.8.0";
+constexpr const char* LOVEC_VERSION = "0.9.0";
 
 void printHelp() {
     std::cout

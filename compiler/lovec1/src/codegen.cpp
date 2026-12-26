@@ -46,6 +46,13 @@ llvm::Type* CodeGenerator::llvmType(const std::string& type) {
     if (type == "string")
         return llvm::PointerType::getUnqual(context);
 
+    if (type == "array<int>" ||
+        type == "array<float>" ||
+        type == "array<bool>" ||
+        type == "array<string>") {
+        return getArrayType();
+    }
+
     report("Unsupported LoveC type: " + type);
     return nullptr;
 }
@@ -137,6 +144,14 @@ bool CodeGenerator::declareFunctions(const Node& program) {
         );
 
         functions[node.name] = function;
+        functionReturnTypes[node.name] = node.returnType;
+
+        std::vector<std::string> parameterTypeNames;
+        for (const auto& parameter : node.parameters)
+            parameterTypeNames.push_back(parameter.second);
+
+        functionParameterTypes[node.name] =
+            std::move(parameterTypeNames);
     }
 
     return diagnostics.empty();
@@ -597,7 +612,8 @@ bool CodeGenerator::generateStatement(const Node& node) {
                 return false;
             }
 
-            llvm::Value* value = generateExpression(node.children[0]);
+            llvm::Value* value =
+                generateExpression(node.children[0], variable->type);
             if (!value)
                 return false;
 
@@ -740,7 +756,26 @@ bool CodeGenerator::generateStatement(const Node& node) {
                 return false;
             }
 
-            llvm::Value* value = generateExpression(node.children[0]);
+            std::string expectedReturnType;
+
+            if (currentFunction) {
+                auto returnType = functionReturnTypes.find(
+                    currentFunction->getName().str()
+                );
+
+                if (returnType == functionReturnTypes.end()) {
+                    report("Missing return type information for function.");
+                    return false;
+                }
+
+                expectedReturnType = returnType->second;
+            }
+
+            llvm::Value* value = generateExpression(
+                node.children[0],
+                expectedReturnType
+            );
+
             if (!value)
                 return false;
 
@@ -931,6 +966,17 @@ std::string CodeGenerator::arrayElementTypeForExpression(
     if (node.type == NodeType::Index &&
         !node.children.empty()) {
         return arrayElementTypeForExpression(node.children[0]);
+    }
+
+    if (node.type == NodeType::Call) {
+        auto found = functionReturnTypes.find(node.name);
+        if (found != functionReturnTypes.end() &&
+            found->second.compare(0, 6, "array<") == 0) {
+            return found->second.substr(
+                6, found->second.size() - 7
+            );
+        }
+        return "";
     }
 
     if (node.type == NodeType::Literal)
@@ -1385,7 +1431,10 @@ bool CodeGenerator::generateForEach(const Node& node) {
     return true;
 }
 
-llvm::Value* CodeGenerator::generateExpression(const Node& node) {
+llvm::Value* CodeGenerator::generateExpression(
+    const Node& node,
+    const std::string& expectedType
+) {
     switch (node.type) {
         case NodeType::Literal: {
             if (node.literalType == "int") {
@@ -1432,7 +1481,7 @@ llvm::Value* CodeGenerator::generateExpression(const Node& node) {
             return findVariable(node.name);
 
         case NodeType::ArrayLiteral:
-            return generateArrayLiteral(node);
+            return generateArrayLiteral(node, expectedType);
 
         case NodeType::Index:
             return generateIndex(node);
@@ -1941,12 +1990,25 @@ llvm::Value* CodeGenerator::generateCall(const Node& node) {
         return nullptr;
     }
 
+    auto parameterTypes = functionParameterTypes.find(node.name);
+
+    if (parameterTypes == functionParameterTypes.end() ||
+        parameterTypes->second.size() != node.children.size()) {
+        report("Missing parameter type information for function: " +
+               node.name);
+        return nullptr;
+    }
+
     std::vector<llvm::Value*> arguments;
 
-    for (const Node& argumentNode : node.children) {
-        llvm::Value* argument = generateExpression(argumentNode);
+    for (std::size_t i = 0; i < node.children.size(); ++i) {
+        llvm::Value* argument = generateExpression(
+            node.children[i], parameterTypes->second[i]
+        );
+
         if (!argument)
             return nullptr;
+
         arguments.push_back(argument);
     }
 

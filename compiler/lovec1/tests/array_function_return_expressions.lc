@@ -1,0 +1,21 @@
+love_fn make_values(start: int) -> array<int>
+    result: array<int> := [start, start + 1]
+    love_return result
+end
+
+love_fn pass_int(values: array<int>) -> array<int>
+    love_return values
+end
+
+love_fn main() -> int
+    love_say make_values(10)[1]
+
+    passed := pass_int(make_values(20))
+    love_say passed[1]
+
+    love_for value in make_values(30)
+        love_say value
+    end
+
+    love_return 0
+end

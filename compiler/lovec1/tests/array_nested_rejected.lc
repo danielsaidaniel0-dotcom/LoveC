@@ -1,0 +1,5 @@
+love_fn main() -> int
+    inner := [1, 2]
+    outer := [inner]
+    love_return 0
+end

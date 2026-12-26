@@ -48,7 +48,8 @@ bool SemanticAnalyzer::isKnownType(const std::string& type) {
     return type == "int" ||
            type == "float" ||
            type == "bool" ||
-           type == "string";
+           type == "string" ||
+           isArrayType(type);
 }
 
 bool SemanticAnalyzer::isArrayType(const std::string& type) {
@@ -282,7 +283,7 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             }
 
             std::string valueType =
-                analyzeExpression(node.children[0]);
+                analyzeExpression(node.children[0], existingType);
 
             if (valueType != ErrorType &&
                 valueType != existingType) {
@@ -371,7 +372,7 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
             }
 
             std::string actualType =
-                analyzeExpression(node.children[0]);
+                analyzeExpression(node.children[0], currentReturnType);
 
             if (actualType != ErrorType &&
                 actualType != currentReturnType) {
@@ -493,7 +494,10 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
     }
 }
 
-std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
+std::string SemanticAnalyzer::analyzeExpression(
+    const Node& node,
+    const std::string& expectedType
+) {
     switch (node.type) {
         case NodeType::Literal:
             if (isKnownType(node.literalType))
@@ -515,6 +519,9 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
 
         case NodeType::ArrayLiteral: {
             if (node.children.empty()) {
+                if (isArrayType(expectedType))
+                    return expectedType;
+
                 report("Empty arrays require an explicit array type.");
                 return ErrorType;
             }
@@ -528,7 +535,10 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
                 if (currentType == ErrorType)
                     return ErrorType;
 
-                if (!isKnownType(currentType)) {
+                if (currentType != "int" &&
+                    currentType != "float" &&
+                    currentType != "bool" &&
+                    currentType != "string") {
                     report("Array elements must use a supported "
                            "scalar type; got " + currentType);
                     return ErrorType;
@@ -674,8 +684,16 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
 
             for (std::size_t i = 0;
                  i < node.children.size(); ++i) {
+                const std::string expectedArgumentType =
+                    i < count
+                        ? function.parameters[i].second
+                        : std::string{};
+
                 std::string argumentType =
-                    analyzeExpression(node.children[i]);
+                    analyzeExpression(
+                        node.children[i],
+                        expectedArgumentType
+                    );
 
                 if (i < count &&
                     argumentType != ErrorType &&

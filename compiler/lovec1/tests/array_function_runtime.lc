@@ -1,0 +1,52 @@
+love_fn mutate(values: array<int>) -> int
+    values[0] = 77
+    love_return values[0]
+end
+
+love_fn make_values(start: int) -> array<int>
+    result: array<int> := [start, start + 1]
+    love_return result
+end
+
+love_fn pass_int(values: array<int>) -> array<int>
+    love_return values
+end
+
+love_fn pass_float(values: array<float>) -> array<float>
+    love_return values
+end
+
+love_fn pass_bool(values: array<bool>) -> array<bool>
+    love_return values
+end
+
+love_fn pass_string(values: array<string>) -> array<string>
+    love_return values
+end
+
+love_fn main() -> int
+    items := [1, 2]
+
+    changed := mutate(items)
+    love_say changed
+    love_say items[0]
+
+    generated: array<int> := make_values(10)
+    passed := pass_int(generated)
+    love_say passed[1]
+
+    words := ["hello", "world"]
+    returned_words := pass_string(words)
+    love_say returned_words[0]
+    love_say love_count(returned_words)
+
+    floats: array<float> := [1.5, 2.5]
+    float_copy := pass_float(floats)
+    love_say float_copy[1]
+
+    flags: array<bool> := [true, false]
+    flag_copy := pass_bool(flags)
+    love_say flag_copy[0]
+
+    love_return 0
+end

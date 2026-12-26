@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(LoveC08 VERSION 0.8.0 LANGUAGES C CXX)
+project(LoveC09 VERSION 0.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(LLVM REQUIRED CONFIG)
 
-message(STATUS "LoveC 0.8.0 release build")
+message(STATUS "LoveC 0.9.0 release build")
 message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "LLVM directory: ${LLVM_DIR}")
 
@@ -750,5 +750,101 @@ add_test(
         -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_untyped_empty_test
         -DEXPECT_MODE=compile_failure
         "-DEXPECTED_MESSAGE=Empty arrays"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+
+# ==================================================
+# TYPED ARRAY REASSIGNMENT TESTS - LoveC 0.9.0
+add_test(
+    NAME typed_array_empty_reassignment_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_empty_reassignment.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_empty_reassignment
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_empty_reassignment_test.cmake
+)
+
+add_test(
+    NAME typed_array_wrong_reassignment_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_wrong_reassignment.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_wrong_reassignment
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Type mismatch"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+
+# TYPED ARRAY FUNCTION TESTS - LoveC 0.9.0
+# ==================================================
+add_test(
+    NAME typed_array_function_return_expressions_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_return_expressions.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_return_expressions
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_return_expressions_test.cmake
+)
+
+add_test(
+    NAME typed_array_function_nested_empty_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_nested_empty.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_nested_empty
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_nested_empty_test.cmake
+)
+
+
+add_test(
+    NAME typed_array_function_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_runtime.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_runtime_test.cmake
+)
+
+add_test(
+    NAME typed_array_function_empty_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_empty_runtime.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_empty_runtime
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_empty_runtime_test.cmake
+)
+
+add_test(
+    NAME typed_array_function_wrong_argument_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_wrong_argument.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_wrong_argument
+        -DEXPECT_MODE=compile_failure
+        -DEXPECTED_MESSAGE=expects
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME typed_array_function_wrong_return_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_function_wrong_return.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_function_wrong_return
+        -DEXPECT_MODE=compile_failure
+        -DEXPECTED_MESSAGE=Return
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME typed_array_nested_rejected_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_nested_rejected.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_nested_rejected
+        -DEXPECT_MODE=compile_failure
+        -DEXPECTED_MESSAGE=scalar
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
 )

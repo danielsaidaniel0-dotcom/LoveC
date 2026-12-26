@@ -36,6 +36,8 @@ private:
     llvm::IRBuilder<> builder;
 
     std::unordered_map<std::string, llvm::Function*> functions;
+    std::unordered_map<std::string, std::string> functionReturnTypes;
+    std::unordered_map<std::string, std::vector<std::string>> functionParameterTypes;
     std::vector<Scope> scopes;
 
     // Each entry stores {continue target, break target}.
@@ -73,7 +75,10 @@ private:
     bool generateStatements(const std::vector<Node>& statements);
     bool generateStatement(const Node& node);
 
-    llvm::Value* generateExpression(const Node& node);
+    llvm::Value* generateExpression(
+        const Node& node,
+        const std::string& expectedType = {}
+    );
     llvm::Value* generateBinary(const Node& node);
     llvm::Value* generateCall(const Node& node);
 

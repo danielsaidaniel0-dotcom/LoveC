@@ -1,0 +1,45 @@
+love_fn empty_int() -> array<int>
+    love_return []
+end
+
+love_fn empty_float() -> array<float>
+    love_return []
+end
+
+love_fn empty_bool() -> array<bool>
+    love_return []
+end
+
+love_fn empty_string() -> array<string>
+    love_return []
+end
+
+love_fn count_int(values: array<int>) -> int
+    love_return love_count(values)
+end
+
+love_fn count_float(values: array<float>) -> int
+    love_return love_count(values)
+end
+
+love_fn count_bool(values: array<bool>) -> int
+    love_return love_count(values)
+end
+
+love_fn count_string(values: array<string>) -> int
+    love_return love_count(values)
+end
+
+love_fn main() -> int
+    love_say count_int([])
+    love_say count_float([])
+    love_say count_bool([])
+    love_say count_string([])
+
+    love_say love_count(empty_int())
+    love_say love_count(empty_float())
+    love_say love_count(empty_bool())
+    love_say love_count(empty_string())
+
+    love_return 0
+end

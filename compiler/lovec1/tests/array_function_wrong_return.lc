@@ -1,0 +1,8 @@
+love_fn invalid_result() -> array<int>
+    words := ["wrong", "type"]
+    love_return words
+end
+
+love_fn main() -> int
+    love_return 0
+end
