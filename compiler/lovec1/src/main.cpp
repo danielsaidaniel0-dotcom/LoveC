@@ -11,9 +11,11 @@
 #include <iostream>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <unordered_set>
 
 namespace {
 
@@ -33,6 +35,124 @@ void printHelp() {
         << "  -v, --version    Display compiler version\n"
         << "      --emit-llvm  Generate LLVM IR instead of an executable\n"
         << "  -o <file>        Generate a native executable\n";
+}
+
+
+bool containsImport(const lovec1::Node& node) {
+    if (node.type == lovec1::NodeType::Import)
+        return true;
+
+    for (const auto& child : node.children) {
+        if (containsImport(child))
+            return true;
+    }
+
+    return false;
+}
+
+void appendModule(
+    const std::filesystem::path& modulePath,
+    const std::string& moduleSource,
+    bool isRoot,
+    lovec1::Node& combinedProgram,
+    std::unordered_set<std::string>& activeModules,
+    std::unordered_set<std::string>& loadedModules
+) {
+    std::error_code pathError;
+    auto canonicalPath =
+        std::filesystem::weakly_canonical(modulePath, pathError);
+
+    if (pathError) {
+        throw std::runtime_error(
+            "Cannot resolve source path: " + modulePath.string()
+        );
+    }
+
+    const std::string moduleKey = canonicalPath.generic_string();
+
+    if (activeModules.count(moduleKey)) {
+        throw std::runtime_error(
+            "Circular module import detected: " + canonicalPath.string()
+        );
+    }
+
+    if (loadedModules.count(moduleKey))
+        return;
+
+    activeModules.insert(moduleKey);
+
+    try {
+        lovec1::Lexer lexer(moduleSource);
+        auto tokens = lexer.tokenize();
+
+        lovec1::Parser parser(std::move(tokens));
+        lovec1::Node parsedProgram = parser.parse();
+
+        if (parsedProgram.type != lovec1::NodeType::Program) {
+            throw std::runtime_error(
+                "Source did not produce a valid program."
+            );
+        }
+
+        for (const auto& node : parsedProgram.children) {
+            if (node.type == lovec1::NodeType::Import) {
+                const auto importedPath =
+                    canonicalPath.parent_path() /
+                    (node.name + ".lc");
+
+                std::ifstream importedFile(importedPath);
+
+                if (!importedFile) {
+                    throw std::runtime_error(
+                        "Cannot find module '" + node.name +
+                        "' imported from " + canonicalPath.string() +
+                        ". Expected file: " + importedPath.string()
+                    );
+                }
+
+                std::stringstream importedSource;
+                importedSource << importedFile.rdbuf();
+
+                appendModule(
+                    importedPath,
+                    importedSource.str(),
+                    false,
+                    combinedProgram,
+                    activeModules,
+                    loadedModules
+                );
+
+                continue;
+            }
+
+            if (containsImport(node)) {
+                throw std::runtime_error(
+                    "'love_use' is only allowed at the top level: " +
+                    canonicalPath.string()
+                );
+            }
+
+            if (!isRoot &&
+                node.type == lovec1::NodeType::Function &&
+                node.name == "main") {
+                throw std::runtime_error(
+                    "Imported module cannot define 'main': " +
+                    canonicalPath.string()
+                );
+            }
+
+            combinedProgram.children.push_back(node);
+        }
+
+        activeModules.erase(moduleKey);
+        loadedModules.insert(moduleKey);
+    } catch (const std::exception& error) {
+        activeModules.erase(moduleKey);
+
+        throw std::runtime_error(
+            canonicalPath.string() + ": " + error.what()
+        );
+    }
 }
 
 bool pathsReferToSameFile(
@@ -105,11 +225,20 @@ int compile(
     }
 
     try {
-        lovec1::Lexer lexer(source.str());
-        auto tokens = lexer.tokenize();
+        lovec1::Node program;
+        program.type = lovec1::NodeType::Program;
 
-        lovec1::Parser parser(std::move(tokens));
-        lovec1::Node program = parser.parse();
+        std::unordered_set<std::string> activeModules;
+        std::unordered_set<std::string> loadedModules;
+
+        appendModule(
+            inputPath,
+            source.str(),
+            true,
+            program,
+            activeModules,
+            loadedModules
+        );
 
         lovec1::CodeGenerator generator("LoveC_Module");
 
