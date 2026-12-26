@@ -27,7 +27,7 @@ execute_process(
     OUTPUT_VARIABLE output
 )
 
-if(NOT "${result}" STREQUAL "0" OR NOT output MATCHES "0.9.0")
+if(NOT "${result}" STREQUAL "0" OR NOT output MATCHES "1.0.0")
     message(FATAL_ERROR "CLI version test failed.")
 endif()
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(LoveC09 VERSION 0.9.0 LANGUAGES C CXX)
+project(LoveC VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(LLVM REQUIRED CONFIG)
 
-message(STATUS "LoveC 0.9.0 release build")
+message(STATUS "LoveC 1.0.0 release build")
 message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "LLVM directory: ${LLVM_DIR}")
 

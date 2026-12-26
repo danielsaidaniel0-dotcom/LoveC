@@ -6,7 +6,7 @@
 
 ### An independent programming language and native compiler
 
-**Version 0.9.0**
+**Version 1.0.0**
 
 ---
 

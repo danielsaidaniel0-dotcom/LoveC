@@ -1,6 +1,6 @@
 # LoveC Language Reference
 
-**Version:** 0.9.0
+**Version:** 1.0.0
 **Compiler:** LoveC Native Compiler (LLVM)
 
 This document describes the language supported by `compiler/lovec1`.
@@ -204,8 +204,9 @@ Use `love_use` to import another source module:
 The compiler resolves `math_utils.lc` relative to the importing source
 file's directory.
 
-Imports must be at the top level. Imported modules cannot define their own
-`main` function, and nested imports are not supported.
+Import statements must appear at the top level, not inside functions or
+other nested scopes. Imported modules cannot define their own `main`
+function. Modules may import other modules, including shared dependencies.
 
 ## 14. Compiler usage
 
@@ -245,4 +246,4 @@ Native executable generation requires Clang.
 
 ---
 
-**LoveC 0.9.0 — Native Compiler Language Reference**
+**LoveC 1.0.0 — Native Compiler Language Reference**
