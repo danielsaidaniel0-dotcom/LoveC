@@ -1,0 +1,4 @@
+love_fn main() -> int
+    values: array<float> := [1, 2]
+    love_return 0
+end

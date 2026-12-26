@@ -83,10 +83,27 @@ void Parser::requireLineEnd() {
 }
 
 std::string Parser::parseType() {
-    return expect(
+    std::string type = expect(
         TokenType::Identifier,
         "Expected a type name"
     ).lexeme;
+
+    if (type != "array")
+        return type;
+
+    expect(TokenType::Less, "Expected '<' after array");
+
+    std::string elementType = expect(
+        TokenType::Identifier,
+        "Expected an array element type"
+    ).lexeme;
+
+    expect(
+        TokenType::Greater,
+        "Expected '>' after array element type"
+    );
+
+    return "array<" + elementType + ">";
 }
 
 Node Parser::parse() {

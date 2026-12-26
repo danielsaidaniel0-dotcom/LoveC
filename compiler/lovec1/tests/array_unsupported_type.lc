@@ -1,0 +1,4 @@
+love_fn main() -> int
+    values: array<char> := []
+    love_return 0
+end

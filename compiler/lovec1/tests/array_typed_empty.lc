@@ -1,0 +1,29 @@
+love_fn main() -> int
+    integers: array<int> := []
+    decimals: array<float> := []
+    flags: array<bool> := []
+    words: array<string> := []
+
+    love_say love_count(integers)
+    love_say love_count(decimals)
+    love_say love_count(flags)
+    love_say love_count(words)
+
+    love_for value in integers
+        love_say value
+    end
+
+    love_for value in decimals
+        love_say value
+    end
+
+    love_for value in flags
+        love_say value
+    end
+
+    love_for value in words
+        love_say value
+    end
+
+    love_return 0
+end

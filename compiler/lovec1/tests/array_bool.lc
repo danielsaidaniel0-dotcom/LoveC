@@ -1,0 +1,15 @@
+love_fn main() -> int
+    flags: array<bool> := [true, false]
+
+    love_say flags[0]
+
+    flags[1] = true
+
+    love_for flag in flags
+        love_say flag
+    end
+
+    love_say love_count(flags)
+
+    love_return 0
+end

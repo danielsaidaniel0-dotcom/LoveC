@@ -52,16 +52,19 @@ bool SemanticAnalyzer::isKnownType(const std::string& type) {
 }
 
 bool SemanticAnalyzer::isArrayType(const std::string& type) {
-    return type == IntegerArrayType;
+    return type == "array<int>" ||
+           type == "array<float>" ||
+           type == "array<bool>" ||
+           type == "array<string>";
 }
 
 std::string SemanticAnalyzer::arrayElementType(
     const std::string& type
 ) {
-    if (type == IntegerArrayType)
-        return "int";
+    if (!isArrayType(type))
+        return "";
 
-    return "";
+    return type.substr(6, type.size() - 7);
 }
 
 void SemanticAnalyzer::collectFunctions(const Node& program) {
@@ -221,22 +224,33 @@ void SemanticAnalyzer::analyzeStatement(const Node& node) {
                 break;
             }
 
-            std::string inferredType =
-                analyzeExpression(node.children[0]);
+            std::string declaredType = node.returnType;
 
-            if (inferredType == ErrorType)
-                break;
-
-            std::string declaredType = node.returnType.empty()
-                ? inferredType
-                : node.returnType;
-
-            if (!isKnownType(declaredType) &&
+            if (!declaredType.empty() &&
+                !isKnownType(declaredType) &&
                 !isArrayType(declaredType)) {
                 report("Variable '" + node.name +
                        "' has unknown type '" + declaredType + "'");
                 break;
             }
+
+            std::string inferredType;
+
+            const Node& initializer = node.children[0];
+
+            if (initializer.type == NodeType::ArrayLiteral &&
+                initializer.children.empty() &&
+                isArrayType(declaredType)) {
+                inferredType = declaredType;
+            } else {
+                inferredType = analyzeExpression(initializer);
+            }
+
+            if (inferredType == ErrorType)
+                break;
+
+            if (declaredType.empty())
+                declaredType = inferredType;
 
             if (declaredType != inferredType) {
                 report("Type mismatch in declaration of '" +
@@ -501,26 +515,36 @@ std::string SemanticAnalyzer::analyzeExpression(const Node& node) {
 
         case NodeType::ArrayLiteral: {
             if (node.children.empty()) {
-                report("Empty arrays are not supported yet; "
-                       "an array needs at least one element.");
+                report("Empty arrays require an explicit array type.");
                 return ErrorType;
             }
 
+            std::string elementType;
+
             for (const Node& element : node.children) {
-                std::string elementType =
+                std::string currentType =
                     analyzeExpression(element);
 
-                if (elementType == ErrorType)
+                if (currentType == ErrorType)
                     return ErrorType;
 
-                if (elementType != "int") {
-                    report("LoveC 0.7.0 arrays currently require "
-                           "integer elements; got " + elementType);
+                if (!isKnownType(currentType)) {
+                    report("Array elements must use a supported "
+                           "scalar type; got " + currentType);
+                    return ErrorType;
+                }
+
+                if (elementType.empty()) {
+                    elementType = currentType;
+                } else if (currentType != elementType) {
+                    report("Array elements must all have the same type; "
+                           "expected " + elementType +
+                           ", got " + currentType);
                     return ErrorType;
                 }
             }
 
-            return IntegerArrayType;
+            return "array<" + elementType + ">";
         }
 
         case NodeType::Index: {

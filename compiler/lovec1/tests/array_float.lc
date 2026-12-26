@@ -1,0 +1,15 @@
+love_fn main() -> int
+    values: array<float> := [1.5, 2.5]
+
+    love_say values[0]
+
+    values[0] = 3.5
+
+    love_for value in values
+        love_say value
+    end
+
+    love_say love_count(values)
+
+    love_return 0
+end

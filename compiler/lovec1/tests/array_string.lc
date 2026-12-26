@@ -1,0 +1,15 @@
+love_fn main() -> int
+    words: array<string> := ["red", "blue"]
+
+    love_say words[0]
+
+    words[0] = "green"
+
+    love_for word in words
+        love_say word
+    end
+
+    love_say love_count(words)
+
+    love_return 0
+end

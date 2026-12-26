@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(LoveC06 LANGUAGES C CXX)
+project(LoveC08 VERSION 0.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(LLVM REQUIRED CONFIG)
 
-message(STATUS "LoveC 0.7.0 release build")
+message(STATUS "LoveC 0.8.0 release build")
 message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "LLVM directory: ${LLVM_DIR}")
 
@@ -34,6 +34,8 @@ llvm_map_components_to_libnames(LLVM_LIBS
     Core
     Support
     Analysis
+    native
+    nativecodegen
 )
 
 add_library(lovec1_codegen
@@ -595,7 +597,7 @@ add_test(
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_mixed.lc
         -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_mixed_test
         -DEXPECT_MODE=compile_failure
-        -DEXPECTED_MESSAGE=integer
+        -DEXPECTED_MESSAGE=same type
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
 )
 
@@ -640,4 +642,113 @@ add_test(
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/function_call_main.lc
         -DIR=${CMAKE_CURRENT_BINARY_DIR}/function_call_main.ll
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/function_error_test.cmake
+)
+
+
+# ==================================================
+# LOVEC 0.8.0 TYPED ARRAY REGRESSION TESTS
+# ==================================================
+
+add_test(
+    NAME array_float_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_float.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_float_test
+        "-DEXPECTED_OUTPUT=1.5\n3.5\n2.5\n2\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_bool_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_bool.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_bool_test
+        "-DEXPECTED_OUTPUT=1\n1\n1\n2\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_string_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_string.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_string_test
+        "-DEXPECTED_OUTPUT=red\ngreen\nblue\n2\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_typed_empty_runtime_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_typed_empty.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_typed_empty_test
+        "-DEXPECTED_OUTPUT=0\n0\n0\n0\n"
+        -DEXPECT_MODE=runtime_success
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+
+# ==================================================
+# LOVEC 0.8.0 ARRAY TYPE-SAFETY REGRESSION TESTS
+# ==================================================
+
+add_test(
+    NAME array_invalid_int_assignment_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_invalid_int_assignment.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_invalid_int_assignment_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Array element assignment expects int"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_invalid_float_assignment_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_invalid_float_assignment.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_invalid_float_assignment_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Array element assignment expects float"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_invalid_float_initializer_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_invalid_float_initializer.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_invalid_float_initializer_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=array<float>"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_unsupported_type_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_unsupported_type.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_unsupported_type_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=array<char>"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
+)
+
+add_test(
+    NAME array_untyped_empty_regression
+    COMMAND ${CMAKE_COMMAND}
+        -DLOVEC=$<TARGET_FILE:lovec1>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_untyped_empty.lc
+        -DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/array_untyped_empty_test
+        -DEXPECT_MODE=compile_failure
+        "-DEXPECTED_MESSAGE=Empty arrays"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
 )

@@ -1,0 +1,4 @@
+love_fn main() -> int
+    values := []
+    love_return 0
+end

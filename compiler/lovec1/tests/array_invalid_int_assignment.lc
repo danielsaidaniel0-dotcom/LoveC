@@ -1,0 +1,5 @@
+love_fn main() -> int
+    values: array<int> := [10, 20]
+    values[0] = "wrong"
+    love_return 0
+end
