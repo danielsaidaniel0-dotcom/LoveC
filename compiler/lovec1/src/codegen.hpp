@@ -52,6 +52,8 @@ private:
     llvm::FunctionCallee freeFunction;
     llvm::FunctionCallee abortFunction;
     llvm::FunctionCallee getrandomFunction;
+    llvm::FunctionCallee arc4randomBufFunction;
+    bool useArc4Random = false;
 
     llvm::GlobalVariable* allocationListHead = nullptr;
     llvm::StructType* allocationNodeType = nullptr;

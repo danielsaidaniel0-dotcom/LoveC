@@ -489,19 +489,29 @@ bool CodeGenerator::generate(const Node& program) {
     auto* int32Type = llvm::Type::getInt32Ty(context);
     auto* int64Type = llvm::Type::getInt64Ty(context);
 
-    // Linux getrandom(void*, size_t, unsigned int) -> ssize_t.
-    getrandomFunction = module->getOrInsertFunction(
-        "getrandom",
-        llvm::FunctionType::get(
-            int64Type,
-            {
-                pointerType,
+    useArc4Random = triple.isOSDarwin();
+
+    if (useArc4Random) {
+        // macOS arc4random_buf(void*, size_t) -> void.
+        arc4randomBufFunction = module->getOrInsertFunction(
+            "arc4random_buf",
+            llvm::FunctionType::get(
+                llvm::Type::getVoidTy(context),
+                {pointerType, int64Type},
+                false
+            )
+        );
+    } else {
+        // Linux getrandom(void*, size_t, unsigned int) -> ssize_t.
+        getrandomFunction = module->getOrInsertFunction(
+            "getrandom",
+            llvm::FunctionType::get(
                 int64Type,
-                int32Type
-            },
-            false
-        )
-    );
+                {pointerType, int64Type, int32Type},
+                false
+            )
+        );
+    }
 
     if (!declareFunctions(program))
         return false;
@@ -2010,44 +2020,55 @@ llvm::Value* CodeGenerator::generateCall(const Node& node) {
             context, "random.read.ok", function
         );
 
-        auto* randomReadFail = llvm::BasicBlock::Create(
-            context, "random.read.fail", function
-        );
-
         auto* randomAccept = llvm::BasicBlock::Create(
             context, "random.accept", function
         );
 
         builder.CreateBr(randomLoop);
-
         builder.SetInsertPoint(randomLoop);
 
-        // Request exactly eight bytes from the Linux kernel.
-        llvm::Value* bytesRead = builder.CreateCall(
-            getrandomFunction,
-            {
-                randomStorage,
+        if (useArc4Random) {
+            // macOS: fill the eight-byte buffer using arc4random_buf.
+            builder.CreateCall(
+                arc4randomBufFunction,
+                {
+                    randomStorage,
+                    llvm::ConstantInt::get(int64Type, 8)
+                }
+            );
+            builder.CreateBr(randomReadOk);
+        } else {
+            // Linux: request exactly eight bytes from the kernel.
+            auto* randomReadFail = llvm::BasicBlock::Create(
+                context, "random.read.fail", function
+            );
+
+            llvm::Value* bytesRead = builder.CreateCall(
+                getrandomFunction,
+                {
+                    randomStorage,
+                    llvm::ConstantInt::get(int64Type, 8),
+                    llvm::ConstantInt::get(int32Type, 0)
+                },
+                "random.bytes.read"
+            );
+
+            llvm::Value* readSucceeded = builder.CreateICmpEQ(
+                bytesRead,
                 llvm::ConstantInt::get(int64Type, 8),
-                llvm::ConstantInt::get(int32Type, 0)
-            },
-            "random.bytes.read"
-        );
+                "random.read.succeeded"
+            );
 
-        llvm::Value* readSucceeded = builder.CreateICmpEQ(
-            bytesRead,
-            llvm::ConstantInt::get(int64Type, 8),
-            "random.read.succeeded"
-        );
+            builder.CreateCondBr(
+                readSucceeded,
+                randomReadOk,
+                randomReadFail
+            );
 
-        builder.CreateCondBr(
-            readSucceeded,
-            randomReadOk,
-            randomReadFail
-        );
-
-        builder.SetInsertPoint(randomReadFail);
-        builder.CreateCall(abortFunction);
-        builder.CreateUnreachable();
+            builder.SetInsertPoint(randomReadFail);
+            builder.CreateCall(abortFunction);
+            builder.CreateUnreachable();
+        }
 
         builder.SetInsertPoint(randomReadOk);
 

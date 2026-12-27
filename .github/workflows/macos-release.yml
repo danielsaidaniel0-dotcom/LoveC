@@ -1,0 +1,102 @@
+name: LoveC macOS Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          brew install cmake ninja llvm zstd
+
+      - name: Configure
+        run: |
+          cmake -S compiler/lovec1 -B build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix llvm);$(brew --prefix zstd)"
+
+      - name: Build
+        run: cmake --build build --parallel 3
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Inspect runtime dependencies
+        run: otool -L build/lovec1
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          NAME="LoveC-1.0.0-macOS-${{ matrix.arch }}"
+          ROOT="package/${NAME}"
+
+          mkdir -p "$ROOT/bin" "$ROOT/docs" "$ROOT/examples"
+
+          cp build/lovec1 "$ROOT/bin/lovec"
+
+          cp LICENSE "$ROOT/LICENSE"
+          cp README.md "$ROOT/README.md"
+          cp -R docs/. "$ROOT/docs/"
+          cp -R examples/. "$ROOT/examples/"
+
+          cat > "$ROOT/install.sh" <<'INSTALL'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ROOT="$(cd "$(dirname "$0")" && pwd)"
+          PREFIX="$HOME/.local"
+          INSTALL="$PREFIX/lib/lovec/1.0.0"
+          mkdir -p "$INSTALL" "$PREFIX/bin"
+          cp -R "$ROOT/." "$INSTALL/"
+          chmod +x "$INSTALL/bin/lovec"
+          ln -sfn "$INSTALL/bin/lovec" "$PREFIX/bin/lovec"
+          echo "LoveC 1.0.0 installed."
+          echo "Ensure ~/.local/bin is in your PATH."
+          echo "Try: lovec --version"
+          INSTALL
+
+          cat > "$ROOT/uninstall.sh" <<'UNINSTALL'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          PREFIX="$HOME/.local"
+          rm -f "$PREFIX/bin/lovec"
+          rm -rf "$PREFIX/lib/lovec/1.0.0"
+          echo "LoveC 1.0.0 uninstalled."
+          UNINSTALL
+
+          chmod +x "$ROOT/install.sh" "$ROOT/uninstall.sh"
+
+          tar -czf "${NAME}.tar.gz" -C package "$NAME"
+          shasum -a 256 "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoveC-1.0.0-macOS-${{ matrix.arch }}
+          path: |
+            LoveC-1.0.0-macOS-${{ matrix.arch }}.tar.gz
+            LoveC-1.0.0-macOS-${{ matrix.arch }}.tar.gz.sha256
