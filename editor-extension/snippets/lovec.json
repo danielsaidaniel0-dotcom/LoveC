@@ -1,0 +1,64 @@
+{
+  "Main Function": {
+    "prefix": "main",
+    "body": [
+      "love_fn main() -> int",
+      "\t$0",
+      "\tlove_return 0",
+      "end"
+    ],
+    "description": "Create a LoveC main function"
+  },
+  "Function": {
+    "prefix": "fn",
+    "body": [
+      "love_fn ${1:name}(${2}) -> ${3:int}",
+      "\t$0",
+      "end"
+    ]
+  },
+  "Conditional": {
+    "prefix": "if",
+    "body": [
+      "? ${1:condition}",
+      "\t$0",
+      "otherwise",
+      "\t",
+      "end"
+    ]
+  },
+  "While Loop": {
+    "prefix": "while",
+    "body": [
+      "love_while ${1:condition}",
+      "\t$0",
+      "end"
+    ]
+  },
+  "For Loop": {
+    "prefix": "for",
+    "body": [
+      "love_for ${1:item} in ${2:items}",
+      "\t$0",
+      "end"
+    ]
+  },
+  "Array": {
+    "prefix": "array",
+    "body": [
+      "${1:numbers}: array<${2:int}> := []$0"
+    ]
+  },
+  "Import Module": {
+    "prefix": "use",
+    "body": [
+      "love_use ${1:module}$0"
+    ]
+  },
+  "Print": {
+    "prefix": "say",
+    "body": [
+      "love_say ${1:\"Hello, LoveC!\"}$0"
+    ]
+  }
+}

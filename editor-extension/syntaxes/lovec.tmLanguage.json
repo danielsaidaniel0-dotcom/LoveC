@@ -1,0 +1,84 @@
+{
+  "scopeName": "source.lovec",
+  "patterns": [
+    {"include": "#comments"},
+    {"include": "#strings"},
+    {"include": "#numbers"},
+    {"include": "#functions"},
+    {"include": "#keywords"},
+    {"include": "#types"},
+    {"include": "#operators"},
+    {"include": "#constants"}
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.lovec",
+          "match": "#.*$"
+        },
+        {
+          "name": "comment.line.double-slash.lovec",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.lovec",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.lovec",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.lovec",
+      "match": "\\b\\d+(?:\\.\\d+)?\\b"
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "meta.function.lovec",
+          "begin": "\\b(love_fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "beginCaptures": {
+            "1": {"name": "keyword.control.lovec"},
+            "2": {"name": "entity.name.function.lovec"}
+          },
+          "end": "(?=\\s*(?:->|$))",
+          "patterns": []
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.lovec",
+          "match": "\\b(?:love_return|end|otherwise|love_while|love_for|in|love_break|love_continue|love_use)\\b"
+        },
+        {
+          "name": "keyword.control.conditional.lovec",
+          "match": "^\\s*\\?"
+        },
+        {
+          "name": "support.function.builtin.lovec",
+          "match": "\\b(?:love_say|love_read|love_count|love_random)\\b"
+        }
+      ]
+    },
+    "types": {
+      "name": "storage.type.lovec",
+      "match": "\\b(?:int|float|bool|string|array)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.lovec",
+      "match": ":=|==|!=|<=|>=|&&|\\|\\||[+*/%<>=!-]"
+    },
+    "constants": {
+      "name": "constant.language.lovec",
+      "match": "\\b(?:true|false)\\b"
+    }
+  }
+}

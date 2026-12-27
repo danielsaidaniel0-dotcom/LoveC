@@ -1,0 +1,90 @@
+{
+  "name": "lovec-language",
+  "displayName": "LoveC Language Support",
+  "description": "Official language support for LoveC",
+  "version": "0.1.0",
+  "publisher": "lovec-project",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:lovec"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lovec",
+        "aliases": [
+          "LoveC",
+          "lovec"
+        ],
+        "extensions": [
+          ".lc"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lovec",
+        "scopeName": "source.lovec",
+        "path": "./syntaxes/lovec.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "lovec",
+        "path": "./snippets/lovec.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "lovec.compileAndRun",
+        "title": "LoveC: Compile and Run"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "lovec.compileAndRun",
+        "key": "ctrl+f5",
+        "when": "editorLangId == lovec"
+      }
+    ],
+    "configuration": {
+      "title": "LoveC",
+      "properties": {
+        "lovec.compilerPath": {
+          "type": "string",
+          "default": "lovec1",
+          "description": "Path to the LoveC compiler"
+        },
+        "lovec.runAfterCompile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run after successful compilation"
+        }
+      }
+    },
+    "iconThemes": [
+      {
+        "id": "lovec-file-icons",
+        "label": "LoveC File Icons",
+        "path": "./icons/lovec-icon-theme.json"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "package": "npm run compile && vsce package --no-dependencies --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "typescript": "^7.1.2"
+  }
+}

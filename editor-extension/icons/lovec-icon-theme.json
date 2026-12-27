@@ -1,0 +1,218 @@
+{
+  "iconDefinitions": {
+    "_lovec": {
+      "iconPath": "./lovec.png"
+    },
+    "_python": {
+      "iconPath": "./python.svg"
+    },
+    "_cplusplus": {
+      "iconPath": "./cplusplus.svg"
+    },
+    "_html": {
+      "iconPath": "./html.svg"
+    },
+    "_css": {
+      "iconPath": "./css.svg"
+    },
+    "_javascript": {
+      "iconPath": "./javascript.svg"
+    },
+    "_typescript": {
+      "iconPath": "./typescript.svg"
+    },
+    "_json": {
+      "iconPath": "./json.svg"
+    },
+    "_markdown": {
+      "iconPath": "./markdown.svg"
+    },
+    "_yaml": {
+      "iconPath": "./yaml.svg"
+    },
+    "_xml": {
+      "iconPath": "./xml.svg"
+    },
+    "_sql": {
+      "iconPath": "./sql.svg"
+    },
+    "_c": {
+      "iconPath": "./c.svg"
+    },
+    "_rust": {
+      "iconPath": "./rust.svg"
+    },
+    "_go": {
+      "iconPath": "./go.svg"
+    },
+    "_java": {
+      "iconPath": "./java.svg"
+    },
+    "_php": {
+      "iconPath": "./php.svg"
+    },
+    "_ruby": {
+      "iconPath": "./ruby.svg"
+    },
+    "_shell": {
+      "iconPath": "./shell.svg"
+    },
+    "_powershell": {
+      "iconPath": "./powershell.svg"
+    },
+    "_docker": {
+      "iconPath": "./docker.svg"
+    },
+    "_cmake": {
+      "iconPath": "./cmake.svg"
+    },
+    "_toml": {
+      "iconPath": "./toml.svg"
+    },
+    "_lua": {
+      "iconPath": "./lua.svg"
+    },
+    "_swift": {
+      "iconPath": "./swift.svg"
+    },
+    "_kotlin": {
+      "iconPath": "./kotlin.svg"
+    },
+    "_dart": {
+      "iconPath": "./dart.svg"
+    },
+    "_r": {
+      "iconPath": "./r.svg"
+    },
+    "_perl": {
+      "iconPath": "./perl.svg"
+    },
+    "_text": {
+      "iconPath": "./text.svg"
+    },
+    "_pdf": {
+      "iconPath": "./pdf.svg"
+    },
+    "_image": {
+      "iconPath": "./image.svg"
+    },
+    "_font": {
+      "iconPath": "./font.svg"
+    },
+    "_generic": {
+      "iconPath": "./text.svg"
+    }
+  },
+  "fileExtensions": {
+    "lc": "_lovec",
+    "py": "_python",
+    "pyw": "_python",
+    "pyi": "_python",
+    "cpp": "_cplusplus",
+    "cc": "_cplusplus",
+    "cxx": "_cplusplus",
+    "hpp": "_cplusplus",
+    "hh": "_cplusplus",
+    "hxx": "_cplusplus",
+    "html": "_html",
+    "htm": "_html",
+    "css": "_css",
+    "js": "_javascript",
+    "mjs": "_javascript",
+    "cjs": "_javascript",
+    "ts": "_typescript",
+    "tsx": "_typescript",
+    "json": "_json",
+    "jsonc": "_json",
+    "md": "_markdown",
+    "mdx": "_markdown",
+    "yaml": "_yaml",
+    "yml": "_yaml",
+    "xml": "_xml",
+    "sql": "_sql",
+    "c": "_c",
+    "rs": "_rust",
+    "go": "_go",
+    "java": "_java",
+    "php": "_php",
+    "rb": "_ruby",
+    "sh": "_shell",
+    "bash": "_shell",
+    "zsh": "_shell",
+    "ps1": "_powershell",
+    "psm1": "_powershell",
+    "dockerfile": "_docker",
+    "cmake": "_cmake",
+    "toml": "_toml",
+    "lua": "_lua",
+    "swift": "_swift",
+    "kt": "_kotlin",
+    "kts": "_kotlin",
+    "dart": "_dart",
+    "r": "_r",
+    "pl": "_perl",
+    "pm": "_perl",
+    "txt": "_text",
+    "log": "_text",
+    "pdf": "_pdf",
+    "png": "_image",
+    "jpg": "_image",
+    "jpeg": "_image",
+    "gif": "_image",
+    "webp": "_image",
+    "svg": "_image",
+    "ico": "_image",
+    "woff": "_font",
+    "woff2": "_font",
+    "ttf": "_font",
+    "otf": "_font"
+  },
+  "fileNames": {
+    "Dockerfile": "_docker",
+    "Makefile": "_cmake",
+    "CMakeLists.txt": "_cmake",
+    ".gitignore": "_text",
+    ".gitattributes": "_text",
+    "LICENSE": "_text",
+    "README.md": "_markdown",
+    "package.json": "_json",
+    "package-lock.json": "_json",
+    "tsconfig.json": "_json",
+    "settings.json": "_json",
+    "backup.json": "_json",
+    "main.py": "_python"
+  },
+  "languageIds": {
+    "lovec": "_lovec",
+    "python": "_python",
+    "cpp": "_cplusplus",
+    "c": "_c",
+    "javascript": "_javascript",
+    "typescript": "_typescript",
+    "html": "_html",
+    "css": "_css",
+    "json": "_json",
+    "markdown": "_markdown",
+    "yaml": "_yaml",
+    "xml": "_xml",
+    "sql": "_sql",
+    "rust": "_rust",
+    "go": "_go",
+    "java": "_java",
+    "php": "_php",
+    "ruby": "_ruby",
+    "shellscript": "_shell",
+    "powershell": "_powershell",
+    "dockerfile": "_docker",
+    "cmake": "_cmake",
+    "toml": "_toml",
+    "lua": "_lua",
+    "swift": "_swift",
+    "kotlin": "_kotlin",
+    "dart": "_dart",
+    "r": "_r",
+    "perl": "_perl"
+  },
+  "file": "_generic",
+  "name": "LoveC File Icons"
+}
