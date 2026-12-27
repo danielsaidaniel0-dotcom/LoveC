@@ -96,3 +96,10 @@ cmake-build-*/
 
 # Local compiler source backups
 *-backup
+
+# VS Code / VSCodium LoveC extension build artifacts
+/editor-extension/node_modules/
+/editor-extension/out/
+
+# Generated CTest files
+/compiler/lovec1/Testing/

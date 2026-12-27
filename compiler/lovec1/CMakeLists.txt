@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+find_package(ZLIB REQUIRED)
+find_package(zstd REQUIRED CONFIG)
 find_package(LLVM REQUIRED CONFIG)
 
 message(STATUS "LoveC 1.0.0 release build")
