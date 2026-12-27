@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoveC Arcade - Star Catcher</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <img src="../../assets/lovec-logo.webp" alt="LoveC Logo">
+        <div>
+            <h1>LoveC Arcade</h1>
+            <p>Games made for everyone.</p>
+        </div>
+    </header>
+
+    <main>
+        <section class="game-card">
+            <div class="game-heading">
+                <div>
+                    <span class="tag">FEATURED GAME</span>
+                    <h2>⭐ Star Catcher</h2>
+                    <p>Catch the falling stars. Don't let them escape!</p>
+                </div>
+                <div class="version">LOVE C 1.0.0</div>
+            </div>
+
+            <div class="stats">
+                <div>Score <strong id="score">0</strong></div>
+                <div>Lives <strong id="lives">5</strong></div>
+                <div>Best <strong id="best">0</strong></div>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="game" width="800" height="500"></canvas>
+                <div id="overlay" class="overlay">
+                    <h2 id="overlay-title">Ready to play?</h2>
+                    <p id="overlay-text">Catch as many stars as you can!</p>
+                    <button id="start">Start Game</button>
+                </div>
+            </div>
+
+            <div class="controls">
+                <p>⌨️ Use <b>← →</b> or <b>A / D</b> to move.</p>
+                <p>📱 On mobile, touch and drag the basket.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Made with ❤️ and the LoveC project.</p>
+        <span>LoveC Arcade © 2026</span>
+    </footer>
+
+    <script src="game.js"></script>
+</body>
+</html>

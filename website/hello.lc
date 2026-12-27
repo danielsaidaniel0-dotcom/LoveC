@@ -1,0 +1,4 @@
+love_fn main() -> int
+    love_say "Hello, World!"
+    love_return 0
+end

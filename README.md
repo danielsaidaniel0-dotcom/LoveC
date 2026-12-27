@@ -1,45 +1,55 @@
-<p align="center">
-  <img src="assets/lovec-logo.webp" alt="LoveC Logo" width="220">
-</p>
-
 # LoveC
 
-### An independent programming language and native compiler
+An independent programming language and native compiler.
 
 **Version 1.0.0**
 
----
-
 ## About
 
-LoveC is an independent programming language project focused on
-building a native compiler with LLVM.
+LoveC is an independent programming language with a native compiler
+built using LLVM.
 
 ## Features
 
-- Native LLVM-based compiler
+- Native code generation through LLVM
 - Typed variables and expressions
 - Functions with typed parameters and return types
-- Typed arrays and array reassignment
-- Array-returning function calls
-- Control flow and loops
+- Typed arrays and array-returning functions
+- Control flow, conditions, and loops
 - Semantic type checking
 - Runtime memory management
+- Source modules
+- Built-in input, output, and utility functions
 
-## Requirements
+## Install LoveC
+
+For prebuilt Linux x86_64 installation, see
+[Linux Installation](docs/INSTALL.md).
+
+## Requirements for running LoveC
+
+- Linux x86_64
+- Clang is required to generate native executables.
+- A compatible C/C++ runtime and system libraries.
+
+The supplied Linux package has been tested on Fedora 45.
+Other distributions have not yet been verified.
+
+## Build from source
+
+Building the compiler yourself requires:
 
 - C++17 compiler
 - CMake 3.20 or newer
 - LLVM development libraries
-
-## Build
+- Clang
 
 ```bash
 cmake -S compiler/lovec1 -B compiler/lovec1/build
 cmake --build compiler/lovec1/build -j2
 ```
 
-## Tests
+## Run tests
 
 ```bash
 ctest --test-dir compiler/lovec1/build --output-on-failure
@@ -47,10 +57,11 @@ ctest --test-dir compiler/lovec1/build --output-on-failure
 
 ## Documentation
 
+- [Linux Installation](docs/INSTALL.md)
 - [LoveC Language Reference](docs/LANGUAGE.md)
 
 ## License
 
-LoveC is licensed under the [MIT License](LICENSE).
+LoveC is licensed under the MIT License.
 
 Copyright (c) 2026 LoveC Project.
