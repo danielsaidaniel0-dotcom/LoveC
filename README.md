@@ -9,6 +9,8 @@ An independent programming language and native compiler.
 
 **Version 1.0.0**
 
+**Created by Sai Aung Ye Thway**
+
 ## About
 
 LoveC is an independent programming language with a native compiler
