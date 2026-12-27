@@ -132,9 +132,21 @@ public:
 
             if (std::isdigit(static_cast<unsigned char>(c))) {
                 size_t start = pos++;
+
                 while (pos < source.size() &&
                        std::isdigit(static_cast<unsigned char>(source[pos])))
                     ++pos;
+
+                if (pos < source.size() && source[pos] == '.' &&
+                    pos + 1 < source.size() &&
+                    std::isdigit(static_cast<unsigned char>(source[pos + 1]))) {
+                    ++pos;
+
+                    while (pos < source.size() &&
+                           std::isdigit(static_cast<unsigned char>(source[pos])))
+                        ++pos;
+                }
+
                 result.push_back({TokenType::Number,
                     source.substr(start, pos - start), line});
                 continue;
@@ -220,12 +232,329 @@ class Compiler {
 
     std::vector<VariableScope> scopes;
 
+    enum class InferredType {
+        Unknown,
+        Void,
+        Int,
+        Bool,
+        Float,
+        String
+    };
+
     struct FunctionDeclaration {
         std::string name;
         std::vector<std::string> parameterNames;
+        std::vector<llvm::Type*> parameterTypes;
         size_t bodyStart;
         size_t bodyEnd;
         bool returnsValue;
+        InferredType inferredReturnType = InferredType::Unknown;
+    };
+
+    using InferredScope =
+        std::unordered_map<std::string, InferredType>;
+
+    struct ExpressionTypeParser {
+        const std::vector<Token>& tokens;
+        size_t pos;
+        size_t end;
+        std::vector<InferredScope> scopes;
+        const std::unordered_map<std::string, InferredType>& functionTypes;
+
+        ExpressionTypeParser(
+            const std::vector<Token>& tokens,
+            size_t start,
+            size_t end,
+            std::vector<InferredScope> scopes,
+            const std::unordered_map<std::string, InferredType>& functionTypes
+        ) : tokens(tokens), pos(start), end(end),
+            scopes(std::move(scopes)), functionTypes(functionTypes) {}
+
+        const Token& current() const {
+            if (pos >= end)
+                throw std::runtime_error(
+                    "Unexpected end of expression during type inference"
+                );
+            return tokens.at(pos);
+        }
+
+        bool check(TokenType type) const {
+            return pos < end && tokens.at(pos).type == type;
+        }
+
+        bool checkWord(const std::string& word) const {
+            return check(TokenType::Identifier) &&
+                   current().text == word;
+        }
+
+        Token advance() {
+            if (pos >= end)
+                throw std::runtime_error(
+                    "Unexpected end of expression during type inference"
+                );
+            return tokens.at(pos++);
+        }
+
+        bool match(TokenType type) {
+            if (!check(type))
+                return false;
+            advance();
+            return true;
+        }
+
+        InferredType findVariableType(const std::string& name) const {
+            for (auto scope = scopes.rbegin();
+                 scope != scopes.rend(); ++scope) {
+                auto it = scope->find(name);
+                if (it != scope->end())
+                    return it->second;
+            }
+
+            throw std::runtime_error(
+                "Unknown variable '" + name +
+                "' during return type inference"
+            );
+        }
+
+        InferredType parsePrimary() {
+            if (check(TokenType::Number)) {
+                std::string value = advance().text;
+                return value.find('.') != std::string::npos
+                    ? InferredType::Float
+                    : InferredType::Int;
+            }
+
+            if (check(TokenType::StringLiteral)) {
+                advance();
+                return InferredType::String;
+            }
+
+            if (match(TokenType::LeftParen)) {
+                InferredType type = parseExpression();
+
+                if (!match(TokenType::RightParen))
+                    throw std::runtime_error(
+                        "Expected ')' during return type inference"
+                    );
+
+                return type;
+            }
+
+            if (check(TokenType::Identifier)) {
+                std::string name = advance().text;
+
+                if (name == "true" || name == "false")
+                    return InferredType::Bool;
+
+                if (check(TokenType::LeftParen)) {
+                    advance();
+
+                    if (!check(TokenType::RightParen)) {
+                        parseExpression();
+
+                        while (match(TokenType::Comma))
+                            parseExpression();
+                    }
+
+                    if (!match(TokenType::RightParen))
+                        throw std::runtime_error(
+                            "Expected ')' after function call during inference"
+                        );
+
+                    auto function = functionTypes.find(name);
+                    if (function == functionTypes.end())
+                        throw std::runtime_error(
+                            "Unknown function '" + name +
+                            "' during return type inference"
+                        );
+
+                    return function->second;
+                }
+
+                return findVariableType(name);
+            }
+
+            throw std::runtime_error(
+                "Unsupported expression during return type inference"
+            );
+        }
+
+        InferredType parseUnary() {
+            if (match(TokenType::Minus)) {
+                InferredType type = parseUnary();
+
+                if (type == InferredType::Unknown)
+                    return type;
+
+                if (type != InferredType::Int &&
+                    type != InferredType::Float)
+                    throw std::runtime_error(
+                        "Unary '-' requires a numeric operand"
+                    );
+
+                return type;
+            }
+
+            if (match(TokenType::Bang)) {
+                InferredType type = parseUnary();
+
+                if (type == InferredType::Unknown)
+                    return type;
+
+                if (type != InferredType::Bool)
+                    throw std::runtime_error(
+                        "Logical '!' requires a boolean operand"
+                    );
+
+                return InferredType::Bool;
+            }
+
+            return parsePrimary();
+        }
+
+        InferredType parseMultiplicative() {
+            InferredType left = parseUnary();
+
+            while (check(TokenType::Star) ||
+                   check(TokenType::Slash)) {
+                advance();
+                InferredType right = parseUnary();
+
+                if (left == InferredType::Unknown ||
+                    right == InferredType::Unknown) {
+                    left = InferredType::Unknown;
+                    continue;
+                }
+
+                if (left != right ||
+                    (left != InferredType::Int &&
+                     left != InferredType::Float))
+                    throw std::runtime_error(
+                        "Arithmetic requires matching numeric types"
+                    );
+            }
+
+            return left;
+        }
+
+        InferredType parseAdditive() {
+            InferredType left = parseMultiplicative();
+
+            while (check(TokenType::Plus) ||
+                   check(TokenType::Minus)) {
+                advance();
+                InferredType right = parseMultiplicative();
+
+                if (left == InferredType::Unknown ||
+                    right == InferredType::Unknown) {
+                    left = InferredType::Unknown;
+                    continue;
+                }
+
+                if (left != right ||
+                    (left != InferredType::Int &&
+                     left != InferredType::Float))
+                    throw std::runtime_error(
+                        "Arithmetic requires matching numeric types"
+                    );
+            }
+
+            return left;
+        }
+
+        InferredType parseComparison() {
+            InferredType left = parseAdditive();
+
+            while (check(TokenType::EqualEqual) ||
+                   check(TokenType::BangEqual) ||
+                   check(TokenType::Less) ||
+                   check(TokenType::LessEqual) ||
+                   check(TokenType::Greater) ||
+                   check(TokenType::GreaterEqual)) {
+                advance();
+                InferredType right = parseAdditive();
+
+                if (left == InferredType::Unknown ||
+                    right == InferredType::Unknown) {
+                    left = InferredType::Unknown;
+                    continue;
+                }
+
+                if (left != right ||
+                    (left != InferredType::Int &&
+                     left != InferredType::Float))
+                    throw std::runtime_error(
+                        "Comparison requires matching numeric types"
+                    );
+
+                left = InferredType::Bool;
+            }
+
+            return left;
+        }
+
+        InferredType parseLogicalAnd() {
+            InferredType left = parseComparison();
+
+            while (match(TokenType::LogicalAnd)) {
+                InferredType right = parseComparison();
+
+                if (left == InferredType::Unknown ||
+                    right == InferredType::Unknown) {
+                    left = InferredType::Unknown;
+                    continue;
+                }
+
+                if (left != InferredType::Bool ||
+                    right != InferredType::Bool)
+                    throw std::runtime_error(
+                        "Logical '&&' requires boolean operands"
+                    );
+
+                left = InferredType::Bool;
+            }
+
+            return left;
+        }
+
+        InferredType parseLogicalOr() {
+            InferredType left = parseLogicalAnd();
+
+            while (match(TokenType::LogicalOr)) {
+                InferredType right = parseLogicalAnd();
+
+                if (left == InferredType::Unknown ||
+                    right == InferredType::Unknown) {
+                    left = InferredType::Unknown;
+                    continue;
+                }
+
+                if (left != InferredType::Bool ||
+                    right != InferredType::Bool)
+                    throw std::runtime_error(
+                        "Logical '||' requires boolean operands"
+                    );
+
+                left = InferredType::Bool;
+            }
+
+            return left;
+        }
+
+        InferredType parseExpression() {
+            return parseLogicalOr();
+        }
+
+        InferredType parse() {
+            InferredType result = parseExpression();
+
+            if (pos != end)
+                throw std::runtime_error(
+                    "Unexpected token after expression during type inference"
+                );
+
+            return result;
+        }
     };
 
     VariableInfo* findVariable(const std::string& name) {
@@ -292,6 +621,14 @@ class Compiler {
 
         if (check(TokenType::Number)) {
             Token number = advance();
+
+            if (number.text.find('.') != std::string::npos) {
+                return llvm::ConstantFP::get(
+                    llvm::Type::getFloatTy(context),
+                    std::stof(number.text)
+                );
+            }
+
             return llvm::ConstantInt::get(
                 llvm::Type::getInt32Ty(context),
                 std::stoll(number.text)
@@ -354,8 +691,13 @@ class Compiler {
             advance();
             llvm::Value* value = parseUnary();
 
+            if (value->getType()->isFloatTy())
+                return builder.CreateFNeg(value, "float.negative");
+
             if (!value->getType()->isIntegerTy(32))
-                throw std::runtime_error("Unary minus requires an integer");
+                throw std::runtime_error(
+                    "Unary minus requires a numeric value"
+                );
 
             return builder.CreateNeg(value, "negative");
         }
@@ -370,10 +712,10 @@ class Compiler {
                 );
 
             return builder.CreateICmpEQ(
-    value,
-    llvm::ConstantInt::getFalse(context),
-    "logical.not"
-);
+                value,
+                llvm::ConstantInt::getFalse(context),
+                "logical.not"
+            );
         }
 
         return parsePrimary();
@@ -386,16 +728,24 @@ class Compiler {
             TokenType operation = advance().type;
             llvm::Value* right = parseUnary();
 
-            if (!left->getType()->isIntegerTy(32) ||
-                !right->getType()->isIntegerTy(32))
+            if (left->getType() != right->getType() ||
+                (!left->getType()->isIntegerTy(32) &&
+                 !left->getType()->isFloatTy()))
                 throw std::runtime_error(
-                    "Arithmetic requires integer operands"
+                    "Arithmetic requires operands of the same numeric type"
                 );
 
-            if (operation == TokenType::Star)
-                left = builder.CreateMul(left, right, "multiply");
-            else
-                left = builder.CreateSDiv(left, right, "divide");
+            if (left->getType()->isFloatTy()) {
+                if (operation == TokenType::Star)
+                    left = builder.CreateFMul(left, right, "float.multiply");
+                else
+                    left = builder.CreateFDiv(left, right, "float.divide");
+            } else {
+                if (operation == TokenType::Star)
+                    left = builder.CreateMul(left, right, "multiply");
+                else
+                    left = builder.CreateSDiv(left, right, "divide");
+            }
         }
 
         return left;
@@ -408,16 +758,24 @@ class Compiler {
             TokenType operation = advance().type;
             llvm::Value* right = parseMultiplicative();
 
-            if (!left->getType()->isIntegerTy(32) ||
-                !right->getType()->isIntegerTy(32))
+            if (left->getType() != right->getType() ||
+                (!left->getType()->isIntegerTy(32) &&
+                 !left->getType()->isFloatTy()))
                 throw std::runtime_error(
-                    "Arithmetic requires integer operands"
+                    "Arithmetic requires operands of the same numeric type"
                 );
 
-            if (operation == TokenType::Plus)
-                left = builder.CreateAdd(left, right, "add");
-            else
-                left = builder.CreateSub(left, right, "subtract");
+            if (left->getType()->isFloatTy()) {
+                if (operation == TokenType::Plus)
+                    left = builder.CreateFAdd(left, right, "float.add");
+                else
+                    left = builder.CreateFSub(left, right, "float.subtract");
+            } else {
+                if (operation == TokenType::Plus)
+                    left = builder.CreateAdd(left, right, "add");
+                else
+                    left = builder.CreateSub(left, right, "subtract");
+            }
         }
 
         return left;
@@ -436,33 +794,59 @@ class Compiler {
             TokenType operation = advance().type;
             llvm::Value* right = parseAdditive();
 
-            if (!left->getType()->isIntegerTy(32) ||
-                !right->getType()->isIntegerTy(32))
+            if (left->getType() != right->getType() ||
+                (!left->getType()->isIntegerTy(32) &&
+                 !left->getType()->isFloatTy()))
                 throw std::runtime_error(
-                    "Comparison requires integer operands"
+                    "Comparison requires operands of the same numeric type"
                 );
 
-            switch (operation) {
-                case TokenType::EqualEqual:
-                    left = builder.CreateICmpEQ(left, right, "equal");
-                    break;
-                case TokenType::BangEqual:
-                    left = builder.CreateICmpNE(left, right, "not.equal");
-                    break;
-                case TokenType::Less:
-                    left = builder.CreateICmpSLT(left, right, "less");
-                    break;
-                case TokenType::LessEqual:
-                    left = builder.CreateICmpSLE(left, right, "less.equal");
-                    break;
-                case TokenType::Greater:
-                    left = builder.CreateICmpSGT(left, right, "greater");
-                    break;
-                case TokenType::GreaterEqual:
-                    left = builder.CreateICmpSGE(left, right, "greater.equal");
-                    break;
-                default:
-                    break;
+            if (left->getType()->isFloatTy()) {
+                switch (operation) {
+                    case TokenType::EqualEqual:
+                        left = builder.CreateFCmpOEQ(left, right, "float.equal");
+                        break;
+                    case TokenType::BangEqual:
+                        left = builder.CreateFCmpONE(left, right, "float.not.equal");
+                        break;
+                    case TokenType::Less:
+                        left = builder.CreateFCmpOLT(left, right, "float.less");
+                        break;
+                    case TokenType::LessEqual:
+                        left = builder.CreateFCmpOLE(left, right, "float.less.equal");
+                        break;
+                    case TokenType::Greater:
+                        left = builder.CreateFCmpOGT(left, right, "float.greater");
+                        break;
+                    case TokenType::GreaterEqual:
+                        left = builder.CreateFCmpOGE(left, right, "float.greater.equal");
+                        break;
+                    default:
+                        break;
+                }
+            } else {
+                switch (operation) {
+                    case TokenType::EqualEqual:
+                        left = builder.CreateICmpEQ(left, right, "equal");
+                        break;
+                    case TokenType::BangEqual:
+                        left = builder.CreateICmpNE(left, right, "not.equal");
+                        break;
+                    case TokenType::Less:
+                        left = builder.CreateICmpSLT(left, right, "less");
+                        break;
+                    case TokenType::LessEqual:
+                        left = builder.CreateICmpSLE(left, right, "less.equal");
+                        break;
+                    case TokenType::Greater:
+                        left = builder.CreateICmpSGT(left, right, "greater");
+                        break;
+                    case TokenType::GreaterEqual:
+                        left = builder.CreateICmpSGE(left, right, "greater.equal");
+                        break;
+                    default:
+                        break;
+                }
             }
         }
 
@@ -580,14 +964,17 @@ class Compiler {
     void parseVariable() {
         bool isString = checkWord("string");
         bool isBool = checkWord("bool");
+        bool isFloat = checkWord("float");
 
-        if (!isString && !isBool && !checkWord("int"))
-            throw std::runtime_error("Expected int, bool or string");
+        if (!isString && !isBool && !isFloat && !checkWord("int"))
+            throw std::runtime_error("Expected int, float, bool or string");
 
         if (isString)
             expectWord("string");
         else if (isBool)
             expectWord("bool");
+        else if (isFloat)
+            expectWord("float");
         else
             expectWord("int");
 
@@ -611,6 +998,8 @@ class Compiler {
             expectedType = llvm::PointerType::getUnqual(context);
         else if (isBool)
             expectedType = llvm::Type::getInt1Ty(context);
+        else if (isFloat)
+            expectedType = llvm::Type::getFloatTy(context);
         else
             expectedType = llvm::Type::getInt32Ty(context);
 
@@ -618,6 +1007,7 @@ class Compiler {
             throw std::runtime_error(
                 isString ? "String initializer requires a string value" :
                 isBool ? "Boolean initializer requires a boolean value" :
+                isFloat ? "Float initializer requires a floating-point value" :
                          "Integer initializer requires an integer value"
             );
 
@@ -750,9 +1140,10 @@ class Compiler {
 
         llvm::Value* value = parseExpression();
 
-        if (!value->getType()->isIntegerTy(32))
+        if (!value ||
+            value->getType() != currentFunction->getReturnType())
             throw std::runtime_error(
-                "Return value must be an integer"
+                "Return value type does not match inferred function return type"
             );
 
         expect(TokenType::Semicolon, "Expected ';'");
@@ -903,7 +1294,8 @@ class Compiler {
         scopes.emplace_back();
 
         // Initialization.
-        if (checkWord("int") || checkWord("bool") || checkWord("string")) {
+        if (checkWord("int") || checkWord("float") ||
+            checkWord("bool") || checkWord("string")) {
             parseVariable();
         } else if (
             check(TokenType::Identifier) &&
@@ -1063,10 +1455,16 @@ class Compiler {
                 std::to_string(arguments.size())
             );
 
-        for (const auto* argument : arguments) {
-            if (!argument->getType()->isIntegerTy(32))
+        for (size_t i = 0; i < arguments.size(); ++i) {
+            llvm::Type* argumentType = arguments[i]->getType();
+            llvm::Type* parameterType =
+                function->getFunctionType()->getParamType(i);
+
+            if (argumentType != parameterType)
                 throw std::runtime_error(
-                    "Function arguments must be integers"
+                    "Type mismatch for argument " +
+                    std::to_string(i + 1) +
+                    " in call to function '" + name.text + "'"
                 );
         }
 
@@ -1098,7 +1496,7 @@ class Compiler {
     }
 
     void parseStatement() {
-        if (checkWord("int") || checkWord("bool") || checkWord("string")) {
+        if (checkWord("int") || checkWord("float") || checkWord("bool") || checkWord("string")) {
             parseVariable();
         } else if (checkWord("loveprint")) {
             parsePrint();
@@ -1177,14 +1575,31 @@ public:
             ++cursor;
 
             std::vector<std::string> parameterNames;
+            std::vector<llvm::Type*> parameterTypes;
 
             if (cursor >= tokens.size())
                 throw std::runtime_error("Unclosed parameter list");
 
             while (tokens[cursor].type != TokenType::RightParen) {
                 if (tokens[cursor].type != TokenType::Identifier ||
-                    tokens[cursor].text != "int")
-                    throw std::runtime_error("Expected int parameter");
+                    (tokens[cursor].text != "int" &&
+                     tokens[cursor].text != "bool" &&
+                     tokens[cursor].text != "float" &&
+                     tokens[cursor].text != "string"))
+                    throw std::runtime_error(
+                        "Expected int, bool, float or string parameter"
+                    );
+
+                llvm::Type* parameterType;
+
+                if (tokens[cursor].text == "bool")
+                    parameterType = llvm::Type::getInt1Ty(context);
+                else if (tokens[cursor].text == "float")
+                    parameterType = llvm::Type::getFloatTy(context);
+                else if (tokens[cursor].text == "string")
+                    parameterType = llvm::PointerType::getUnqual(context);
+                else
+                    parameterType = llvm::Type::getInt32Ty(context);
 
                 ++cursor;
 
@@ -1203,6 +1618,7 @@ public:
                 }
 
                 parameterNames.push_back(parameterName);
+                parameterTypes.push_back(parameterType);
                 ++cursor;
 
                 if (cursor >= tokens.size())
@@ -1270,6 +1686,7 @@ public:
             declarations.push_back({
                 functionName,
                 parameterNames,
+                parameterTypes,
                 bodyStart,
                 cursor,
                 returnsValue
@@ -1280,6 +1697,193 @@ public:
 
         if (declarations.empty())
             throw std::runtime_error("No functions found");
+
+
+        // Pass two: infer every user function return type before LLVM
+        // function registration. Repeated passes resolve forward calls
+        // and recursive functions with concrete base returns.
+
+        auto inferredFromLLVM = [&](llvm::Type* type) -> InferredType {
+            if (type->isVoidTy()) return InferredType::Void;
+            if (type->isIntegerTy(1)) return InferredType::Bool;
+            if (type->isIntegerTy(32)) return InferredType::Int;
+            if (type->isFloatTy()) return InferredType::Float;
+            if (type->isPointerTy()) return InferredType::String;
+            return InferredType::Unknown;
+        };
+
+        auto llvmFromInferred = [&](InferredType type) -> llvm::Type* {
+            switch (type) {
+                case InferredType::Void:
+                    return llvm::Type::getVoidTy(context);
+                case InferredType::Int:
+                    return llvm::Type::getInt32Ty(context);
+                case InferredType::Bool:
+                    return llvm::Type::getInt1Ty(context);
+                case InferredType::Float:
+                    return llvm::Type::getFloatTy(context);
+                case InferredType::String:
+                    return llvm::PointerType::getUnqual(context);
+                default:
+                    return nullptr;
+            }
+        };
+
+        std::unordered_map<std::string, InferredType> functionReturnTypes;
+
+        for (const auto& declaration : declarations) {
+            functionReturnTypes[declaration.name] =
+                declaration.name == "main"
+                    ? InferredType::Int
+                    : InferredType::Unknown;
+        }
+
+        std::unordered_map<std::string, bool> hasValueReturn;
+
+        for (const auto& declaration : declarations)
+            hasValueReturn[declaration.name] = false;
+
+        bool changed = true;
+        size_t inferencePass = 0;
+        const size_t maximumInferencePasses = declarations.size() + 2;
+
+        while (changed && inferencePass++ < maximumInferencePasses) {
+            changed = false;
+
+            for (auto& declaration : declarations) {
+                std::vector<InferredScope> inferredScopes(1);
+
+                for (size_t i = 0;
+                     i < declaration.parameterNames.size(); ++i) {
+                    inferredScopes.front()[declaration.parameterNames[i]] =
+                        inferredFromLLVM(declaration.parameterTypes[i]);
+                }
+
+                for (size_t i = declaration.bodyStart;
+                     i < declaration.bodyEnd; ++i) {
+
+                    const Token& token = tokens[i];
+
+                    if (token.type == TokenType::LeftBrace) {
+                        inferredScopes.emplace_back();
+                        continue;
+                    }
+
+                    if (token.type == TokenType::RightBrace) {
+                        if (inferredScopes.size() > 1)
+                            inferredScopes.pop_back();
+                        continue;
+                    }
+
+                    if (token.type != TokenType::Identifier)
+                        continue;
+
+                    if (token.text == "int" || token.text == "bool" ||
+                        token.text == "float" || token.text == "string") {
+
+                        if (i + 2 < declaration.bodyEnd &&
+                            tokens[i + 1].type == TokenType::Identifier &&
+                            tokens[i + 2].type == TokenType::Equal) {
+
+                            InferredType localType =
+                                token.text == "int" ? InferredType::Int :
+                                token.text == "bool" ? InferredType::Bool :
+                                token.text == "float" ? InferredType::Float :
+                                InferredType::String;
+
+                            inferredScopes.back()[tokens[i + 1].text] =
+                                localType;
+                        }
+
+                        continue;
+                    }
+
+                    if (token.text != "lovereturn")
+                        continue;
+
+                    size_t expressionStart = i + 1;
+                    size_t expressionEnd = expressionStart;
+
+                    while (expressionEnd < declaration.bodyEnd &&
+                           tokens[expressionEnd].type != TokenType::Semicolon)
+                        ++expressionEnd;
+
+                    if (expressionEnd == declaration.bodyEnd)
+                        throw std::runtime_error(
+                            "Missing ';' after return in function '" +
+                            declaration.name + "'"
+                        );
+
+                    if (expressionStart == expressionEnd)
+                        throw std::runtime_error(
+                            "Return value required in function '" +
+                            declaration.name + "'"
+                        );
+
+                    ExpressionTypeParser parser(
+                        tokens,
+                        expressionStart,
+                        expressionEnd,
+                        inferredScopes,
+                        functionReturnTypes
+                    );
+
+                    InferredType result = parser.parse();
+
+                    if (result == InferredType::Unknown)
+                        continue;
+
+                    if (result == InferredType::Void)
+                        throw std::runtime_error(
+                            "Void function call cannot be returned as a value in '" +
+                            declaration.name + "'"
+                        );
+
+                    InferredType& currentType =
+                        functionReturnTypes[declaration.name];
+
+                    if (declaration.name == "main" &&
+                        result != InferredType::Int)
+                        throw std::runtime_error(
+                            "main() must return an integer"
+                        );
+
+                    if (currentType == InferredType::Unknown) {
+                        currentType = result;
+                        changed = true;
+                    } else if (currentType != result) {
+                        throw std::runtime_error(
+                            "Conflicting return types in function '" +
+                            declaration.name + "'"
+                        );
+                    }
+
+                    hasValueReturn[declaration.name] = true;
+                }
+            }
+        }
+
+        for (auto& declaration : declarations) {
+            InferredType result = functionReturnTypes[declaration.name];
+
+            if (declaration.name == "main")
+                result = InferredType::Int;
+            else if (!hasValueReturn[declaration.name])
+                result = InferredType::Void;
+            else if (result == InferredType::Unknown)
+                throw std::runtime_error(
+                    "Could not infer return type for function '" +
+                    declaration.name +
+                    "'. Recursive return dependencies need a concrete base return."
+                );
+
+            declaration.inferredReturnType = result;
+            declaration.returnsValue = result != InferredType::Void;
+            functionReturnTypes[declaration.name] = result;
+        }
+
+        // All return types are now resolved. Registering LLVM functions
+        // can safely happen after this point.
 
         // Declare printf before user functions.
         auto* intType = llvm::Type::getInt32Ty(context);
@@ -1307,23 +1911,21 @@ public:
                     declaration.name
                 );
 
-            llvm::Type* returnType;
+            llvm::Type* returnType =
+                llvmFromInferred(declaration.inferredReturnType);
+
+            if (!returnType)
+                throw std::runtime_error(
+                    "Internal error: unresolved return type for '" +
+                    declaration.name + "'"
+                );
 
             if (declaration.name == "main") {
-                returnType = intType;
                 ++mainCount;
-            } else if (declaration.returnsValue) {
-                returnType = intType;
-            } else {
-                returnType = llvm::Type::getVoidTy(context);
             }
 
-            std::vector<llvm::Type*> parameterTypes(
-                declaration.parameterNames.size(), intType
-            );
-
             auto* functionType = llvm::FunctionType::get(
-                returnType, parameterTypes, false
+                returnType, declaration.parameterTypes, false
             );
 
             auto* function = llvm::Function::Create(
@@ -1361,14 +1963,22 @@ public:
 
             auto argument = currentFunction->arg_begin();
 
-            for (const auto& parameterName : declaration.parameterNames) {
+            for (size_t i = 0;
+                 i < declaration.parameterNames.size(); ++i) {
+                const auto& parameterName =
+                    declaration.parameterNames[i];
+                llvm::Type* parameterType =
+                    declaration.parameterTypes[i];
+
                 argument->setName(parameterName);
 
-                auto* storage = createVariable(parameterName, intType);
+                auto* storage = createVariable(
+                    parameterName, parameterType
+                );
                 builder.CreateStore(&*argument, storage);
 
                 scopes.back()[parameterName] = {
-                    storage, intType
+                    storage, parameterType
                 };
 
                 ++argument;
@@ -1386,8 +1996,9 @@ public:
                 if (currentFunction->getReturnType()->isVoidTy()) {
                     builder.CreateRetVoid();
                 } else {
-                    builder.CreateRet(
-                        llvm::ConstantInt::get(intType, 0)
+                    throw std::runtime_error(
+                        "Function '" + declaration.name +
+                        "' may reach the end without returning a value"
                     );
                 }
             }
