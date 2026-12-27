@@ -1,5 +1,10 @@
 # LoveC
 
+<p align="center">
+  <img src="assets/lovec-logo.png" alt="LoveC Logo" width="220">
+</p>
+
+
 An independent programming language and native compiler.
 
 **Version 1.0.0**
