@@ -82,7 +82,6 @@ ctest --test-dir compiler/lovec1/build --output-on-failure
 
 ## Documentation
 
-- [Linux Installation](docs/INSTALL.md)
 - [LoveC Language Reference](docs/LANGUAGE.md)
 
 ## License
