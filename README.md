@@ -80,7 +80,7 @@ cmake --build compiler/lovec1/build -j2
 ctest --test-dir compiler/lovec1/build --output-on-failure
 ```
 
-## Documentation
+## LoveC Learning
 
 - [LoveC Language Reference](docs/LANGUAGE.md)
 
