@@ -1,0 +1,11 @@
+name: LoveC Workflow Registration Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow registration
+        run: echo "LoveC GitHub Actions is working!"
