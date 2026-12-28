@@ -65,6 +65,14 @@ add_executable(lovec1
     src/main.cpp
 )
 
+target_include_directories(lovec1 SYSTEM PRIVATE
+    ${LLVM_INCLUDE_DIRS}
+)
+
+target_compile_definitions(lovec1 PRIVATE
+    ${LLVM_DEFINITIONS}
+)
+
 target_link_libraries(lovec1
     PRIVATE
         lovec1_codegen
