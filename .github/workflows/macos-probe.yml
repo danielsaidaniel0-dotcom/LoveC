@@ -1,0 +1,14 @@
+name: LoveC macOS Probe
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - name: Confirm macOS runner workflow
+        run: echo "LoveC macOS workflow registered!"
