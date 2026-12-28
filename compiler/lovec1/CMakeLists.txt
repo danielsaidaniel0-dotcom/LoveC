@@ -6,13 +6,68 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(ZLIB REQUIRED)
+find_package(ZLIB REQUIRED MODULE)
 find_package(zstd REQUIRED CONFIG)
-find_package(LLVM REQUIRED CONFIG)
 
 message(STATUS "LoveC 1.0.0 release build")
-message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
-message(STATUS "LLVM directory: ${LLVM_DIR}")
+
+if(WIN32)
+    # Fedora MinGW cross-build: avoid importing LLVMExports.cmake,
+    # which references optional Windows LLVM utility executables.
+    set(LOVE_LLVM_ROOT
+        "/usr/x86_64-w64-mingw32/sys-root/mingw"
+    )
+
+    set(LLVM_INCLUDE_DIRS "${LOVE_LLVM_ROOT}/include")
+    set(LLVM_PACKAGE_VERSION "23.1.1")
+    set(LLVM_DEFINITIONS
+        "-D_GLIBCXX_USE_CXX11_ABI=1 -D_FILE_OFFSET_BITS=64 -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
+    )
+
+    separate_arguments(
+        LOVE_LLVM_DEFINITIONS
+        NATIVE_COMMAND
+        "${LLVM_DEFINITIONS}"
+    )
+
+    message(STATUS "Using Windows LLVM ${LLVM_PACKAGE_VERSION}")
+    message(STATUS "Windows LLVM root: ${LOVE_LLVM_ROOT}")
+
+    if(NOT EXISTS "${LLVM_INCLUDE_DIRS}/llvm/IR/Module.h")
+        message(FATAL_ERROR "Windows LLVM headers were not found.")
+    endif()
+else()
+    find_package(LLVM REQUIRED CONFIG)
+
+    separate_arguments(
+        LOVE_LLVM_DEFINITIONS
+        NATIVE_COMMAND
+        "${LLVM_DEFINITIONS}"
+    )
+
+    message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION}")
+    message(STATUS "LLVM directory: ${LLVM_DIR}")
+
+    llvm_map_components_to_libnames(LLVM_LIBS
+        Core
+        Support
+        Analysis
+        Target
+        TargetParser
+        MC
+        MCParser
+        MCDisassembler
+        Object
+        BinaryFormat
+        DebugInfoCodeView
+        ProfileData
+        CodeGen
+        AsmPrinter
+        AsmParser
+        native
+        nativecodegen
+    )
+endif()
 
 add_library(lovec1_frontend
     src/lexer.cpp
@@ -29,16 +84,41 @@ target_include_directories(lovec1_frontend SYSTEM PRIVATE
 )
 
 target_compile_definitions(lovec1_frontend PRIVATE
-    ${LLVM_DEFINITIONS}
+    ${LOVE_LLVM_DEFINITIONS}
 )
 
-llvm_map_components_to_libnames(LLVM_LIBS
-    Core
-    Support
-    Analysis
-    native
-    nativecodegen
-)
+# Fedora MinGW cross-build: use the installed Windows static LLVM
+# component archives because the shared DLL does not export the C++ API.
+if(WIN32)
+    file(GLOB LOVE_LLVM_STATIC_LIBS
+        "/usr/x86_64-w64-mingw32/sys-root/mingw/lib/libLLVM*.a"
+    )
+    list(FILTER LOVE_LLVM_STATIC_LIBS EXCLUDE REGEX "\\.dll\\.a$")
+    list(SORT LOVE_LLVM_STATIC_LIBS)
+
+    list(LENGTH LOVE_LLVM_STATIC_LIBS LOVE_LLVM_STATIC_COUNT)
+    if(LOVE_LLVM_STATIC_COUNT EQUAL 0)
+        message(FATAL_ERROR "No Windows static LLVM archives were found.")
+    endif()
+
+    message(STATUS "Using ${LOVE_LLVM_STATIC_COUNT} Windows static LLVM archives")
+    set(LOVE_LLVM_LINK_LIBS ${LOVE_LLVM_STATIC_LIBS})
+else()
+    set(LOVE_LLVM_LINK_LIBS ${LLVM_LIBS})
+endif()
+
+# GNU ld supports archive groups. Apple's linker does not.
+# MinGW uses GNU ld, so its static LLVM archives retain group linking.
+set(LOVE_LLVM_LINK_GROUP_OPTIONS)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+    list(APPEND LOVE_LLVM_LINK_GROUP_OPTIONS
+        "-Wl,--start-group"
+    )
+    set(LOVE_LLVM_LINK_GROUP_END "-Wl,--end-group")
+else()
+    set(LOVE_LLVM_LINK_GROUP_END "")
+endif()
+
 
 add_library(lovec1_codegen
     src/codegen.cpp
@@ -53,13 +133,29 @@ target_include_directories(lovec1_codegen SYSTEM PRIVATE
 )
 
 target_compile_definitions(lovec1_codegen PRIVATE
-    ${LLVM_DEFINITIONS}
+    ${LOVE_LLVM_DEFINITIONS}
 )
 
 target_link_libraries(lovec1_codegen
     PUBLIC lovec1_frontend
-    PRIVATE ${LLVM_LIBS}
+    PRIVATE
+        ${LOVE_LLVM_LINK_GROUP_OPTIONS}
+        ${LOVE_LLVM_LINK_LIBS}
+        ${LOVE_LLVM_LINK_GROUP_END}
 )
+
+# Windows LLVM static archives require zlib and the Windows NT API.
+if(WIN32)
+    if(NOT TARGET ZLIB::ZLIB)
+        message(FATAL_ERROR "ZLIB::ZLIB target is unavailable.")
+    endif()
+
+    target_link_libraries(lovec1_codegen PRIVATE
+        ZLIB::ZLIB
+        ntdll
+        bcrypt
+    )
+endif()
 
 add_executable(lovec1
     src/main.cpp
@@ -70,19 +166,22 @@ target_include_directories(lovec1 SYSTEM PRIVATE
 )
 
 target_compile_definitions(lovec1 PRIVATE
-    ${LLVM_DEFINITIONS}
+    ${LOVE_LLVM_DEFINITIONS}
 )
 
 target_link_libraries(lovec1
     PRIVATE
         lovec1_codegen
-        ${LLVM_LIBS}
+        ${LOVE_LLVM_LINK_GROUP_OPTIONS}
+        ${LOVE_LLVM_LINK_LIBS}
+        ${LOVE_LLVM_LINK_GROUP_END}
 )
 
 # ==================================================
 # TESTING
 # ==================================================
 
+if(NOT CMAKE_CROSSCOMPILING)
 enable_testing()
 
 add_executable(lexer_test
@@ -858,3 +957,5 @@ add_test(
         -DEXPECTED_MESSAGE=scalar
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/array_runtime_test.cmake
 )
+
+endif() # NOT CMAKE_CROSSCOMPILING

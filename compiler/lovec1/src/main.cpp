@@ -25,11 +25,11 @@ void printHelp() {
     std::cout
         << "LoveC Compiler " << LOVEC_VERSION << "\n\n"
         << "Usage:\n"
-        << "  lovec1 [options]\n"
-        << "  lovec1 <source.lc>\n"
-        << "  lovec1 <source.lc> <output.ll>\n"
-        << "  lovec1 <source.lc> --emit-llvm <output.ll>\n"
-        << "  lovec1 <source.lc> -o <executable>\n\n"
+        << "  lovec [options]\n"
+        << "  lovec <source.lc>\n"
+        << "  lovec <source.lc> <output.ll>\n"
+        << "  lovec <source.lc> --emit-llvm <output.ll>\n"
+        << "  lovec <source.lc> -o <executable>\n\n"
         << "Options:\n"
         << "  -h, --help       Display this help message\n"
         << "  -v, --version    Display compiler version\n"
@@ -279,6 +279,11 @@ int compile(
         arguments.push_back("-o");
         arguments.push_back(outputPath);
 
+#ifdef _WIN32
+        // Windows random-number backend requires the BCrypt system library.
+        arguments.push_back("-lbcrypt");
+#endif
+
         std::string errorMessage;
         bool executionFailed = false;
 
@@ -341,7 +346,7 @@ int main(int argc, char** argv) {
     }
 
     if (argc < 2 || argc > 4) {
-        std::cerr << "Invalid arguments. Use 'lovec1 --help'.\n";
+        std::cerr << "Invalid arguments. Use 'lovec --help'.\n";
         return 1;
     }
 
@@ -374,7 +379,7 @@ int main(int argc, char** argv) {
         } else {
             std::cerr
                 << "Unknown option: " << option
-                << "\nUse 'lovec1 --help' for usage.\n";
+                << "\nUse 'lovec --help' for usage.\n";
             return 1;
         }
     }

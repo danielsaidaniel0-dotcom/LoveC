@@ -490,6 +490,7 @@ bool CodeGenerator::generate(const Node& program) {
     auto* int64Type = llvm::Type::getInt64Ty(context);
 
     useArc4Random = triple.isOSDarwin();
+    useBCryptRandom = triple.isOSWindows();
 
     if (useArc4Random) {
         // macOS arc4random_buf(void*, size_t) -> void.
@@ -498,6 +499,16 @@ bool CodeGenerator::generate(const Node& program) {
             llvm::FunctionType::get(
                 llvm::Type::getVoidTy(context),
                 {pointerType, int64Type},
+                false
+            )
+        );
+    } else if (useBCryptRandom) {
+        // Windows BCryptGenRandom(NULL, buffer, length, system RNG).
+        bcryptGenRandomFunction = module->getOrInsertFunction(
+            "BCryptGenRandom",
+            llvm::FunctionType::get(
+                int32Type,
+                {pointerType, pointerType, int32Type, int32Type},
                 false
             )
         );
@@ -2038,26 +2049,54 @@ llvm::Value* CodeGenerator::generateCall(const Node& node) {
             );
             builder.CreateBr(randomReadOk);
         } else {
-            // Linux: request exactly eight bytes from the kernel.
             auto* randomReadFail = llvm::BasicBlock::Create(
                 context, "random.read.fail", function
             );
 
-            llvm::Value* bytesRead = builder.CreateCall(
-                getrandomFunction,
-                {
-                    randomStorage,
-                    llvm::ConstantInt::get(int64Type, 8),
-                    llvm::ConstantInt::get(int32Type, 0)
-                },
-                "random.bytes.read"
-            );
+            llvm::Value* readSucceeded = nullptr;
 
-            llvm::Value* readSucceeded = builder.CreateICmpEQ(
-                bytesRead,
-                llvm::ConstantInt::get(int64Type, 8),
-                "random.read.succeeded"
-            );
+            if (useBCryptRandom) {
+                // Windows: use the system-preferred BCrypt RNG.
+                llvm::Value* bcryptArguments[] = {
+                    llvm::ConstantPointerNull::get(
+                        llvm::cast<llvm::PointerType>(
+                            randomStorage->getType()
+                        )
+                    ),
+                    randomStorage,
+                    llvm::ConstantInt::get(int32Type, 8),
+                    llvm::ConstantInt::get(int32Type, 2)
+                };
+
+                llvm::Value* status = builder.CreateCall(
+                    bcryptGenRandomFunction,
+                    bcryptArguments,
+                    "random.bcrypt.status"
+                );
+
+                readSucceeded = builder.CreateICmpEQ(
+                    status,
+                    llvm::ConstantInt::get(int32Type, 0),
+                    "random.read.succeeded"
+                );
+            } else {
+                // Linux: request exactly eight bytes from the kernel.
+                llvm::Value* bytesRead = builder.CreateCall(
+                    getrandomFunction,
+                    {
+                        randomStorage,
+                        llvm::ConstantInt::get(int64Type, 8),
+                        llvm::ConstantInt::get(int32Type, 0)
+                    },
+                    "random.bytes.read"
+                );
+
+                readSucceeded = builder.CreateICmpEQ(
+                    bytesRead,
+                    llvm::ConstantInt::get(int64Type, 8),
+                    "random.read.succeeded"
+                );
+            }
 
             builder.CreateCondBr(
                 readSucceeded,

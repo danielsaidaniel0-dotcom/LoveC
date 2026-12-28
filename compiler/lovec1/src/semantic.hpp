@@ -26,6 +26,8 @@ private:
     std::vector<std::string> diagnostics;
     std::string currentReturnType;
     int loopDepth = 0;
+    int currentLine = 1;
+    int currentColumn = 1;
 
     void report(const std::string& message);
     void collectFunctions(const Node& program);

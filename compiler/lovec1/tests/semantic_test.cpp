@@ -91,6 +91,16 @@ end
         },
 
         {
+            "Semantic diagnostic includes source location",
+            "love_fn main() -> int\n"
+            "    love_say missing\n"
+            "    love_return 0\n"
+            "end\n",
+            false,
+            {"line 2, column 14:", "Undefined variable 'missing'"}
+        },
+
+        {
             "Duplicate variable declaration",
             R"(
 love_fn main() -> int

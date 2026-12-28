@@ -44,6 +44,8 @@ struct Node {
 
     std::vector<std::pair<std::string, std::string>> parameters;
     std::vector<Node> children;
+    int line = 1;
+    int column = 1;
 };
 
 class Parser {

@@ -8,6 +8,34 @@ namespace lovec1 {
 namespace {
 const std::string ErrorType = "<error>";
 const std::string IntegerArrayType = "array<int>";
+
+class LocationGuard {
+public:
+    LocationGuard(
+        int& line,
+        int& column,
+        int nextLine,
+        int nextColumn
+    )
+        : line(line),
+          column(column),
+          previousLine(line),
+          previousColumn(column) {
+        line = nextLine;
+        column = nextColumn;
+    }
+
+    ~LocationGuard() {
+        line = previousLine;
+        column = previousColumn;
+    }
+
+private:
+    int& line;
+    int& column;
+    int previousLine;
+    int previousColumn;
+};
 }
 
 bool SemanticAnalyzer::analyze(const Node& program) {
@@ -16,6 +44,8 @@ bool SemanticAnalyzer::analyze(const Node& program) {
     diagnostics.clear();
     currentReturnType.clear();
     loopDepth = 0;
+    currentLine = 1;
+    currentColumn = 1;
 
     if (program.type != NodeType::Program) {
         report("Semantic analysis expected a Program node.");
@@ -37,7 +67,11 @@ const std::vector<std::string>& SemanticAnalyzer::errors() const {
 }
 
 void SemanticAnalyzer::report(const std::string& message) {
-    diagnostics.push_back(message);
+    diagnostics.push_back(
+        "line " + std::to_string(currentLine) +
+        ", column " + std::to_string(currentColumn) +
+        ": " + message
+    );
 }
 
 bool SemanticAnalyzer::isNumeric(const std::string& type) {
@@ -73,6 +107,10 @@ void SemanticAnalyzer::collectFunctions(const Node& program) {
         if (node.type != NodeType::Function)
             continue;
 
+        LocationGuard location(
+            currentLine, currentColumn, node.line, node.column
+        );
+
         if (node.name == "love_random" ||
             node.name == "love_count") {
             report("'" + node.name +
@@ -101,6 +139,9 @@ void SemanticAnalyzer::collectFunctions(const Node& program) {
 }
 
 void SemanticAnalyzer::analyzeFunction(const Node& function) {
+    LocationGuard location(
+        currentLine, currentColumn, function.line, function.column
+    );
     loopDepth = 0;
     currentReturnType = function.returnType;
 
@@ -207,6 +248,10 @@ std::string SemanticAnalyzer::findVariable(
 }
 
 void SemanticAnalyzer::analyzeStatement(const Node& node) {
+    LocationGuard location(
+        currentLine, currentColumn, node.line, node.column
+    );
+
     switch (node.type) {
         case NodeType::Program:
             scopes.emplace_back();
@@ -498,6 +543,10 @@ std::string SemanticAnalyzer::analyzeExpression(
     const Node& node,
     const std::string& expectedType
 ) {
+    LocationGuard location(
+        currentLine, currentColumn, node.line, node.column
+    );
+
     switch (node.type) {
         case NodeType::Literal:
             if (isKnownType(node.literalType))

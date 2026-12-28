@@ -121,68 +121,53 @@ Node Parser::parse() {
 }
 
 Node Parser::parseStatement() {
+    const Token start = peek();
+    Node node;
+
     if (match(TokenType::LoveUse))
-        return parseImport();
-
-    if (match(TokenType::LoveFn))
-        return parseFunction();
-
-    if (match(TokenType::LoveSay))
-        return parseOutput();
-
-    if (match(TokenType::LoveRead))
-        return parseRead();
-
-    if (match(TokenType::LoveReturn))
-        return parseReturn();
-
-    if (match(TokenType::Question))
-        return parseCondition();
-
-    if (match(TokenType::LoveWhile))
-        return parseWhile();
-
-    if (match(TokenType::LoveFor))
-        return parseForEach();
-
-    if (match(TokenType::LoveBreak)) {
-        Node node;
+        node = parseImport();
+    else if (match(TokenType::LoveFn))
+        node = parseFunction();
+    else if (match(TokenType::LoveSay))
+        node = parseOutput();
+    else if (match(TokenType::LoveRead))
+        node = parseRead();
+    else if (match(TokenType::LoveReturn))
+        node = parseReturn();
+    else if (match(TokenType::Question))
+        node = parseCondition();
+    else if (match(TokenType::LoveWhile))
+        node = parseWhile();
+    else if (match(TokenType::LoveFor))
+        node = parseForEach();
+    else if (match(TokenType::LoveBreak)) {
         node.type = NodeType::Break;
         requireLineEnd();
-        return node;
     }
-
-    if (match(TokenType::LoveContinue)) {
-        Node node;
+    else if (match(TokenType::LoveContinue)) {
         node.type = NodeType::Continue;
         requireLineEnd();
-        return node;
     }
-
-    if (check(TokenType::Identifier) &&
-        position + 1 < tokens.size()) {
-
+    else if (check(TokenType::Identifier) &&
+             position + 1 < tokens.size()) {
         TokenType next = tokens[position + 1].type;
 
         if (next == TokenType::Assign ||
             next == TokenType::Colon) {
-            return parseVariable();
+            node = parseVariable();
         }
-
-        if (next == TokenType::SetAssign)
-            return parseAssignment();
-
-        if (next == TokenType::LeftBracket) {
+        else if (next == TokenType::SetAssign) {
+            node = parseAssignment();
+        }
+        else if (next == TokenType::LeftBracket) {
             std::size_t cursor = position + 1;
             int depth = 0;
 
             for (; cursor < tokens.size(); ++cursor) {
                 if (tokens[cursor].type == TokenType::LeftBracket)
                     ++depth;
-
                 else if (tokens[cursor].type == TokenType::RightBracket) {
                     --depth;
-
                     if (depth == 0) {
                         ++cursor;
                         break;
@@ -193,16 +178,26 @@ Node Parser::parseStatement() {
             if (depth == 0 &&
                 cursor < tokens.size() &&
                 tokens[cursor].type == TokenType::SetAssign) {
-                return parseIndexAssignment();
+                node = parseIndexAssignment();
+            }
+            else {
+                reportError("Unexpected token '" + peek().lexeme + "'");
             }
         }
-
-        if (next == TokenType::LeftParen)
-            return parseCallStatement();
+        else if (next == TokenType::LeftParen) {
+            node = parseCallStatement();
+        }
+        else {
+            reportError("Unexpected token '" + peek().lexeme + "'");
+        }
+    }
+    else {
+        reportError("Unexpected token '" + peek().lexeme + "'");
     }
 
-    reportError("Unexpected token '" + peek().lexeme + "'");
-    throw std::runtime_error("Unexpected token");
+    node.line = start.line;
+    node.column = start.column;
+    return node;
 }
 
 Node Parser::parseImport() {
@@ -521,6 +516,8 @@ Node Parser::parseBinary(int minimumPrecedence) {
 
         Node binary;
         binary.type = NodeType::Binary;
+        binary.line = operation.line;
+        binary.column = operation.column;
         binary.operation = operatorText;
         binary.children.push_back(std::move(left));
         binary.children.push_back(std::move(right));
@@ -533,10 +530,13 @@ Node Parser::parseBinary(int minimumPrecedence) {
 
 Node Parser::parseUnary() {
     if (check(TokenType::Minus) || check(TokenType::Not)) {
-        TokenType operation = advance().type;
+        Token operationToken = advance();
+        TokenType operation = operationToken.type;
 
         Node node;
         node.type = NodeType::Unary;
+        node.line = operationToken.line;
+        node.column = operationToken.column;
         node.operation =
             operation == TokenType::Minus ? "-" : "!";
 
@@ -549,6 +549,7 @@ Node Parser::parseUnary() {
 
 Node Parser::parsePrimary() {
     Node node;
+    const Token start = peek();
 
     if (match(TokenType::Integer) ||
         match(TokenType::Float) ||
@@ -559,6 +560,8 @@ Node Parser::parsePrimary() {
         const Token& token = previous();
 
         node.type = NodeType::Literal;
+        node.line = token.line;
+        node.column = token.column;
         node.value = token.lexeme;
 
         switch (token.type) {
@@ -584,7 +587,10 @@ Node Parser::parsePrimary() {
         }
 
     } else if (match(TokenType::Identifier)) {
-        std::string name = previous().lexeme;
+        const Token identifier = previous();
+        std::string name = identifier.lexeme;
+        node.line = identifier.line;
+        node.column = identifier.column;
 
         if (match(TokenType::LeftParen)) {
             node.type = NodeType::Call;
@@ -615,6 +621,8 @@ Node Parser::parsePrimary() {
 
     } else if (match(TokenType::LeftBracket)) {
         node.type = NodeType::ArrayLiteral;
+        node.line = start.line;
+        node.column = start.column;
 
         if (!check(TokenType::RightBracket)) {
             do {
@@ -636,8 +644,11 @@ Node Parser::parsePrimary() {
     // scores[0]
     // values[index + 1]
     while (match(TokenType::LeftBracket)) {
+        const Token bracket = previous();
         Node index;
         index.type = NodeType::Index;
+        index.line = bracket.line;
+        index.column = bracket.column;
 
         index.children.push_back(std::move(node));
         index.children.push_back(parseExpression());

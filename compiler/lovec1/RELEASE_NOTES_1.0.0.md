@@ -53,7 +53,9 @@ tests.
 - Arrays and strings are retained for the program lifetime and cleaned up
   when the program exits through the supported runtime cleanup paths.
 - The runtime does not provide garbage collection.
-- `love_random` currently requires Linux `getrandom`.
+- `love_random` uses platform-specific system random-number APIs:
+  macOS `arc4random_buf`, Windows `BCryptGenRandom`, and Linux `getrandom`.
+  Runtime validation is currently confirmed on Linux.
 
 ## License
 

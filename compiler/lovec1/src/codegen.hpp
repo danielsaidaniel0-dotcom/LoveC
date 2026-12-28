@@ -53,7 +53,9 @@ private:
     llvm::FunctionCallee abortFunction;
     llvm::FunctionCallee getrandomFunction;
     llvm::FunctionCallee arc4randomBufFunction;
+    llvm::FunctionCallee bcryptGenRandomFunction;
     bool useArc4Random = false;
+    bool useBCryptRandom = false;
 
     llvm::GlobalVariable* allocationListHead = nullptr;
     llvm::StructType* allocationNodeType = nullptr;
