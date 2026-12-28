@@ -1,7 +1,7 @@
 {
   "iconDefinitions": {
     "_lovec": {
-      "iconPath": "./lovec.png"
+      "iconPath": "./lovec.svg"
     },
     "_python": {
       "iconPath": "./python.svg"
