@@ -21,6 +21,14 @@ Get the official native compiler for your platform:
 
 See the [full release notes](https://github.com/danielsaidaniel0-dotcom/LoveC/releases/tag/v1.0.0).
 
+## Operating System Support
+
+| Operating System | Architecture | Status |
+|---|---|---|
+| Linux (Fedora tested) | x86-64 | Tested |
+| Windows | x86-64 | Cross-compiled; runtime validation outstanding |
+| macOS | — | Runtime validation outstanding |
+
 ## About
 
 LoveC is an independent programming language with a native compiler
