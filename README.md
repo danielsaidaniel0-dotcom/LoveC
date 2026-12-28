@@ -11,6 +11,16 @@ An independent programming language and native compiler.
 
 **Created by Sai Aung Ye Thway**
 
+## Download LoveC 1.0.0
+
+Get the official native compiler for your platform:
+
+- **Linux x86-64:** [Download LoveC for Linux](https://github.com/danielsaidaniel0-dotcom/LoveC/releases/download/v1.0.0/LoveC-1.0.0-linux-x86_64.tar.gz)
+- **Windows x86-64:** [Download LoveC for Windows](https://github.com/danielsaidaniel0-dotcom/LoveC/releases/download/v1.0.0/lovec-1.0.0-windows-x86_64.zip)
+- **Checksums:** [Download SHA256SUMS](https://github.com/danielsaidaniel0-dotcom/LoveC/releases/download/v1.0.0/SHA256SUMS)
+
+See the [full release notes](https://github.com/danielsaidaniel0-dotcom/LoveC/releases/tag/v1.0.0).
+
 ## About
 
 LoveC is an independent programming language with a native compiler
