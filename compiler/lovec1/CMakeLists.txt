@@ -178,6 +178,38 @@ target_link_libraries(lovec1
 )
 
 # ==================================================
+# LOVEC LANGUAGE SERVER
+# ==================================================
+
+add_executable(lovec-lsp
+    src/lsp_main.cpp
+)
+
+target_include_directories(lovec-lsp SYSTEM PRIVATE
+    ${LLVM_INCLUDE_DIRS}
+)
+
+target_compile_definitions(lovec-lsp PRIVATE
+    ${LOVE_LLVM_DEFINITIONS}
+)
+
+target_link_libraries(lovec-lsp
+    PRIVATE
+        lovec1_frontend
+        ${LOVE_LLVM_LINK_GROUP_OPTIONS}
+        ${LOVE_LLVM_LINK_LIBS}
+        ${LOVE_LLVM_LINK_GROUP_END}
+)
+
+if(WIN32)
+    target_link_libraries(lovec-lsp PRIVATE
+        ZLIB::ZLIB
+        ntdll
+        bcrypt
+    )
+endif()
+
+# ==================================================
 # TESTING
 # ==================================================
 
