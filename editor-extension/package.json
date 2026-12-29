@@ -66,6 +66,11 @@
           "type": "boolean",
           "default": true,
           "description": "Run after successful compilation"
+        },
+        "lovec.serverPath": {
+          "type": "string",
+          "default": "lovec-lsp",
+          "description": "Path to the LoveC Language Server executable"
         }
       }
     },
@@ -90,5 +95,8 @@
     "@vscode/vsce": "^3.2.0",
     "mocha": "^12.0.3",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
   }
 }
