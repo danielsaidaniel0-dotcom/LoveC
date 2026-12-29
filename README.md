@@ -46,6 +46,34 @@ built using LLVM.
 - Source modules
 - Built-in input, output, and utility functions
 
+## Editor Support
+
+LoveC provides editor integration for the following editors:
+
+| Editor | Language Support |
+|---|---|
+| [Visual Studio Code](https://code.visualstudio.com/) | Supported |
+| [VSCodium](https://vscodium.com/) | Supported |
+| [Neovim](https://neovim.io/) | Supported |
+
+### Editor Features
+
+The LoveC editor integrations provide:
+
+- LoveC syntax highlighting
+- Code completion
+- Real-time diagnostics
+- Hover information
+- Go to Definition
+- Code formatting
+
+VS Code and VSCodium also provide a Compile and Run command.
+
+Neovim users can compile and run LoveC programs using the LoveC compiler.
+
+**Note:** The LoveC compiler must be installed separately. Editor support
+does not replace the compiler.
+
 ## Install LoveC
 
 For prebuilt Linux x86_64 installation, see
