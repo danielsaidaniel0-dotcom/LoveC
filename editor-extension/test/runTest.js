@@ -17,7 +17,8 @@ async function main() {
             launchArgs: [
                 "--no-sandbox",
                 "--disable-gpu",
-                "--disable-dev-shm-usage"
+                "--disable-dev-shm-usage",
+                path.resolve(__dirname, "..", "..")
             ]
         });
         console.log(`===== VSCODIUM TEST HOST EXIT CODE: ${exitCode} =====`);

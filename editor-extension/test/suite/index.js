@@ -14,6 +14,10 @@ function run() {
         path.resolve(__dirname, "codeActions.test.js")
     );
 
+    mocha.addFile(
+        path.resolve(__dirname, "lspIntegration.test.js")
+    );
+
     return new Promise((resolve, reject) => {
         try {
             mocha.run(failures => {
