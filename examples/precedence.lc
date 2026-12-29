@@ -1,6 +1,5 @@
-lovefn main()
-{
-    int result = 10 + 5 * 2;
-    loveprint(result);
-    lovereturn 0;
-}
+love_fn main() -> int
+    result := 10 + 5 * 2
+    love_say result
+    love_return 0
+end

@@ -1,21 +1,18 @@
-lovefn main()
-{
-    int result = first();
-    loveprint("Final result:", result);
-    lovereturn 0;
-}
+love_fn main() -> int
+    result := first()
+    love_say "Final result:"
+    love_say result
+    love_return 0
+end
 
-lovefn first()
-{
-    lovereturn second() + 10;
-}
+love_fn first() -> int
+    love_return second() + 10
+end
 
-lovefn second()
-{
-    lovereturn third() * 2;
-}
+love_fn second() -> int
+    love_return third() * 2
+end
 
-lovefn third()
-{
-    lovereturn 5;
-}
+love_fn third() -> int
+    love_return 5
+end

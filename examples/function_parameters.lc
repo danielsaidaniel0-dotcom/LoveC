@@ -1,16 +1,17 @@
-lovefn add(int a, int b)
-{
-    loveprint("Two:", a + b);
-}
+love_fn add(a: int, b: int) -> int
+    love_say "Two:"
+    love_say a + b
+    love_return 0
+end
 
-lovefn calculate(int a, int b, int c)
-{
-    loveprint("Three:", a + b + c);
-}
+love_fn calculate(a: int, b: int, c: int) -> int
+    love_say "Three:"
+    love_say a + b + c
+    love_return 0
+end
 
-lovefn main()
-{
-    add(10, 5);
-    calculate(10, 20, 30);
-    lovereturn 0;
-}
+love_fn main() -> int
+    add(10, 5)
+    calculate(10, 20, 30)
+    love_return 0
+end

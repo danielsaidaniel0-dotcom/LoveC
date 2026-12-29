@@ -1,11 +1,9 @@
-lovefn main()
-{
-    string message = "Welcome to LoveC!";
+love_fn main() -> int
+    message: string := "Welcome to LoveC!"
 
-    lovemessage(message);
-    lovemessage("LoveC Native Compiler");
+    love_say message
+    love_say "LoveC Native Compiler"
+    love_say 42
 
-    loveprint(42);
-
-    lovereturn 0;
-}
+    love_return 0
+end

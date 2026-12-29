@@ -1,11 +1,9 @@
-lovefn calculate(int value)
-{
-    lovereturn value;
-}
+love_fn calculate(value: int) -> int
+    love_return value
+end
 
-lovefn main()
-{
-    bool flag = true;
-    int result = calculate(flag);
-    lovereturn 0;
-}
+love_fn main() -> int
+    flag := true
+    result := calculate(flag)
+    love_return 0
+end

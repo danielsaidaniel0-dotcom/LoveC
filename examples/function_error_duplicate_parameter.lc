@@ -1,9 +1,7 @@
-lovefn add(int value, int value)
-{
-    lovereturn value;
-}
+love_fn add(value: int, value: int) -> int
+    love_return value
+end
 
-lovefn main()
-{
-    lovereturn 0;
-}
+love_fn main() -> int
+    love_return 0
+end

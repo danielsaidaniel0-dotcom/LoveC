@@ -1,24 +1,19 @@
-lovefn main()
-{
-    loveif (1 == 1 || 2 == 3)
-    {
-        loveprint(100);
-    }
+love_fn main() -> int
+    ? 1 == 1 || 2 == 3
+        love_say 100
+    end
 
-    loveif (1 == 2 && 3 == 3)
-    {
-        loveprint(200);
-    }
+    ? 1 == 2 && 3 == 3
+        love_say 200
+    end
 
-    loveif ((1 == 1 && 2 == 2) || 3 == 4)
-    {
-        loveprint(300);
-    }
+    ? (1 == 1 && 2 == 2) || 3 == 4
+        love_say 300
+    end
 
-    loveif (1 == 1 && 2 == 2 && 3 == 3)
-    {
-        loveprint(400);
-    }
+    ? 1 == 1 && 2 == 2 && 3 == 3
+        love_say 400
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

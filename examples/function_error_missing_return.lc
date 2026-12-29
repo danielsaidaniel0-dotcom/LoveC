@@ -1,9 +1,7 @@
-lovefn getNumber()
-{
-    lovereturn;
-}
+love_fn getNumber() -> int
+    love_say 123
+end
 
-lovefn main()
-{
-    lovereturn 0;
-}
+love_fn main() -> int
+    love_return 0
+end

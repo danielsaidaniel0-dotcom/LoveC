@@ -1,27 +1,24 @@
-lovefn isEven(int n)
-{
-    loveif (n <= 0)
-    {
-        lovereturn 1;
-    }
+love_fn isEven(n: int) -> int
+    ? n <= 0
+        love_return 1
+    end
 
-    lovereturn isOdd(n - 1);
-}
+    love_return isOdd(n - 1)
+end
 
-lovefn isOdd(int n)
-{
-    loveif (n <= 0)
-    {
-        lovereturn 0;
-    }
+love_fn isOdd(n: int) -> int
+    ? n <= 0
+        love_return 0
+    end
 
-    lovereturn isEven(n - 1);
-}
+    love_return isEven(n - 1)
+end
 
-lovefn main()
-{
-    loveprint("Is 10 even:", isEven(10));
-    loveprint("Is 7 odd:", isOdd(7));
+love_fn main() -> int
+    love_say "Is 10 even:"
+    love_say isEven(10)
+    love_say "Is 7 odd:"
+    love_say isOdd(7)
 
-    lovereturn 0;
-}
+    love_return 0
+end

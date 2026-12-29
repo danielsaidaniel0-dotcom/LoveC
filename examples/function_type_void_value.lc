@@ -1,10 +1,8 @@
-lovefn greet()
-{
-    loveprint("Hello");
-}
+love_fn greet() -> void
+    love_say "Hello"
+end
 
-lovefn main()
-{
-    int result = greet();
-    lovereturn 0;
-}
+love_fn main() -> int
+    result := greet()
+    love_return 0
+end

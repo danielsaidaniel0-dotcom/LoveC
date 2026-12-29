@@ -1,5 +1,4 @@
-lovefn main()
-{
-    missingFunction();
-    lovereturn 0;
-}
+love_fn main() -> int
+    missingFunction()
+    love_return 0
+end

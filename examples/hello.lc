@@ -1,18 +1,15 @@
+love_fn add(a: int, b: int) -> int
+    result := a + b
+    love_return result
+end
 
-lovefn add(int a, int b)
-{
-    int result = a + b;
-    lovereturn result;
-}
+love_fn main() -> int
+    score := add(10, 5)
+    score = score + 5
 
-lovefn main()
-{
-    int score = add(10, 5);
+    love_say "Hello from LoveC!"
+    love_say "Score:"
+    love_say score
 
-    score = score + 5;
-
-    loveprint("Hello from LoveC!");
-    loveprint("Score:", score);
-
-    lovereturn 0;
-}
+    love_return 0
+end

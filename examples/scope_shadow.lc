@@ -1,13 +1,11 @@
-lovefn main()
-{
-    int score = 100;
+love_fn main() -> int
+    score: int := 100
 
-    loveif (score == 100)
-    {
-        int score = 50;
-        loveprint(score);
-    }
+    ? score == 100
+        score: int := 50
+        love_say score
+    end
 
-    loveprint(score);
-    lovereturn 0;
-}
+    love_say score
+    love_return 0
+end

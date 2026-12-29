@@ -1,15 +1,14 @@
-lovefn helper()
-{
-    loveprint("First");
-}
+love_fn helper() -> int
+    love_say "First"
+    love_return 0
+end
 
-lovefn helper()
-{
-    loveprint("Second");
-}
+love_fn helper() -> int
+    love_say "Second"
+    love_return 0
+end
 
-lovefn main()
-{
-    helper();
-    lovereturn 0;
-}
+love_fn main() -> int
+    helper()
+    love_return 0
+end

@@ -1,19 +1,18 @@
-lovefn main()
-{
-    string name = "LoveC";
-    string message = "Hello, World!";
+love_fn main() -> int
+    name: string := "LoveC"
+    message: string := "Hello, World!"
 
-    loveprint(name);
-    loveprint(message);
+    love_say name
+    love_say message
 
-    name = "LoveC Native Compiler";
-    loveprint(name);
+    name = "LoveC Native Compiler"
+    love_say name
 
-    loveprint("A new\nline");
-    loveprint("A \"quoted\" word");
+    love_say "A new\nline"
+    love_say "A \"quoted\" word"
 
-    int number = 42;
-    loveprint(number);
+    number: int := 42
+    love_say number
 
-    lovereturn 0;
-}
+    love_return 0
+end

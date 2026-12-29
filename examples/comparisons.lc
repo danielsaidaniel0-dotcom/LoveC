@@ -1,18 +1,17 @@
-lovefn main()
-{
-    int a = 10;
-    int b = 20;
+love_fn main() -> int
+    a: int := 10
+    b: int := 20
 
-    loveprint(a < b);
-    loveprint(a > b);
-    loveprint(a == 10);
-    loveprint(b != 10);
-    loveprint(a <= 10);
-    loveprint(b >= 20);
+    love_say a < b
+    love_say a > b
+    love_say a == 10
+    love_say b != 10
+    love_say a <= 10
+    love_say b >= 20
 
-    loveprint(a < b && b > a);
-    loveprint(a > b || b > a);
-    loveprint(!(a > b));
+    love_say a < b && b > a
+    love_say a > b || b > a
+    love_say !(a > b)
 
-    lovereturn 0;
-}
+    love_return 0
+end

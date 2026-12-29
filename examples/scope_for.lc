@@ -1,10 +1,10 @@
-lovefn main()
-{
-    lovefor (int i = 1; i <= 3; i = i + 1)
-    {
-        loveprint(i);
-    }
+love_fn main() -> int
+    numbers := [1, 2, 3]
 
-    loveprint(i);
-    lovereturn 0;
-}
+    love_for i in numbers
+        love_say i
+    end
+
+    love_say i
+    love_return 0
+end

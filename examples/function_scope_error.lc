@@ -1,17 +1,16 @@
-lovefn first()
-{
-    int secret = 123;
-    loveprint("First function");
-}
+love_fn first() -> int
+    secret := 123
+    love_say "First function"
+    love_return 0
+end
 
-lovefn second()
-{
-    loveprint(secret);
-}
+love_fn second() -> int
+    love_say secret
+    love_return 0
+end
 
-lovefn main()
-{
-    first();
-    second();
-    lovereturn 0;
-}
+love_fn main() -> int
+    first()
+    second()
+    love_return 0
+end

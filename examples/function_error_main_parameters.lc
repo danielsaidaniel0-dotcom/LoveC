@@ -1,4 +1,3 @@
-lovefn main(int value)
-{
-    lovereturn 0;
-}
+love_fn main(value: int) -> int
+    love_return 0
+end

@@ -1,36 +1,36 @@
-lovefn main()
-{
-    announce();
+love_fn main() -> int
+    announce()
 
-    showNumber(7);
-    showNumber(15);
+    showNumber(7)
+    showNumber(15)
 
-    int sum = add(10, 20);
-    int nested = double(add(3, 2));
+    sum := add(10, 20)
+    nested := double(add(3, 2))
 
-    loveprint("Sum:", sum);
-    loveprint("Nested:", nested);
+    love_say "Sum:"
+    love_say sum
+    love_say "Nested:"
+    love_say nested
 
-    announce();
-    lovereturn 0;
-}
+    announce()
+    love_return 0
+end
 
-lovefn announce()
-{
-    loveprint("Function called!");
-}
+love_fn announce() -> int
+    love_say "Function called!"
+    love_return 0
+end
 
-lovefn showNumber(int value)
-{
-    loveprint("Number:", value);
-}
+love_fn showNumber(value: int) -> int
+    love_say "Number:"
+    love_say value
+    love_return 0
+end
 
-lovefn add(int a, int b)
-{
-    lovereturn a + b;
-}
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
 
-lovefn double(int value)
-{
-    lovereturn value * 2;
-}
+love_fn double(value: int) -> int
+    love_return value * 2
+end

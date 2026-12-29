@@ -1,20 +1,16 @@
-lovefn main()
-{
-    int score = 85;
-    bool passed = true;
+love_fn main() -> int
+    score: int := 85
+    passed: bool := true
 
-    loveif (score >= 90)
-    {
-        loveprint("Grade A");
-    }
-    loveelse if (score >= 80 && passed)
-    {
-        loveprint("Grade B");
-    }
-    loveelse
-    {
-        loveprint("Needs improvement");
-    }
+    ? score >= 90
+        love_say "Grade A"
+    otherwise
+        ? score >= 80 && passed
+            love_say "Grade B"
+        otherwise
+            love_say "Needs improvement"
+        end
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

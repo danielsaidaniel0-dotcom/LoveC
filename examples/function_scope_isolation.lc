@@ -1,31 +1,34 @@
-lovefn first()
-{
-    int value = 10;
-    value = value + 5;
-    loveprint("First:", value);
-    lovereturn value;
-}
+love_fn first() -> int
+    value: int := 10
+    value = value + 5
+    love_say "First:"
+    love_say value
+    love_return value
+end
 
-lovefn second()
-{
-    int value = 100;
-    value = value + 20;
-    loveprint("Second:", value);
-    lovereturn value;
-}
+love_fn second() -> int
+    value: int := 100
+    value = value + 20
+    love_say "Second:"
+    love_say value
+    love_return value
+end
 
-lovefn main()
-{
-    int value = 999;
+love_fn main() -> int
+    value: int := 999
 
-    int a = first();
-    int b = second();
-    int c = first();
+    a := first()
+    b := second()
+    c := first()
 
-    loveprint("Main:", value);
-    loveprint("A:", a);
-    loveprint("B:", b);
-    loveprint("C:", c);
+    love_say "Main:"
+    love_say value
+    love_say "A:"
+    love_say a
+    love_say "B:"
+    love_say b
+    love_say "C:"
+    love_say c
 
-    lovereturn 0;
-}
+    love_return 0
+end

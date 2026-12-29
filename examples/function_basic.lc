@@ -1,10 +1,9 @@
-lovefn greet()
-{
-    loveprint("Hello from LoveC 0.4.0!");
-}
+love_fn greet() -> int
+    love_say "Hello from LoveC 1.0.0!"
+    love_return 0
+end
 
-lovefn main()
-{
-    greet();
-    lovereturn 0;
-}
+love_fn main() -> int
+    greet()
+    love_return 0
+end

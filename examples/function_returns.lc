@@ -1,20 +1,19 @@
-lovefn add(int a, int b)
-{
-    lovereturn a + b;
-}
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
 
-lovefn double(int value)
-{
-    lovereturn value * 2;
-}
+love_fn double(value: int) -> int
+    love_return value * 2
+end
 
-lovefn main()
-{
-    int result = add(10, 5) * 2;
-    int nested = double(add(3, 2));
+love_fn main() -> int
+    result := add(10, 5) * 2
+    nested := double(add(3, 2))
 
-    loveprint("Result:", result);
-    loveprint("Nested:", nested);
+    love_say "Result:"
+    love_say result
+    love_say "Nested:"
+    love_say nested
 
-    lovereturn 0;
-}
+    love_return 0
+end

@@ -1,12 +1,10 @@
-lovefn main()
-{
-    int count = 1;
+love_fn main() -> int
+    count: int := 1
 
-    lovewhile (count <= 5)
-    {
-        loveprint(count);
-        count = count + 1;
-    }
+    love_while count <= 5
+        love_say count
+        count = count + 1
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

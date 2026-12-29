@@ -1,10 +1,8 @@
-lovefn getNumber()
-{
-    lovereturn true;
-}
+love_fn getNumber() -> int
+    love_return true
+end
 
-lovefn main()
-{
-    int result = getNumber();
-    lovereturn 0;
-}
+love_fn main() -> int
+    result := getNumber()
+    love_return 0
+end

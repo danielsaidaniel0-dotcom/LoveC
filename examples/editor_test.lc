@@ -1,0 +1,4 @@
+love_fn main() -> int
+    love_say "LoveC Editor Test"
+    love_return 0
+end

@@ -1,18 +1,15 @@
-lovefn main()
-{
-    int count = 1;
+love_fn main() -> int
+    count: int := 1
 
-    lovewhile (count <= 10)
-    {
-        loveif (count == 4)
-        {
-            lovebreak;
-        }
+    love_while count <= 10
+        ? count == 4
+            love_break
+        end
 
-        loveprint(count);
-        count = count + 1;
-    }
+        love_say count
+        count = count + 1
+    end
 
-    loveprint(99);
-    lovereturn 0;
-}
+    love_say 99
+    love_return 0
+end

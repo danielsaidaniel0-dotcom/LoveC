@@ -1,13 +1,18 @@
-lovefn main()
-{
-    int score = 15;
-    bool passed = true;
-    string name = "LoveC";
+love_fn main() -> int
+    score: int := 15
+    passed: bool := true
+    name: string := "LoveC"
 
-    loveprint("Name:", name);
-    loveprint("Score:", score);
-    loveprint("Passed:", passed);
-    loveprint("Mixed:", name, score, passed);
+    love_say "Name:"
+    love_say name
+    love_say "Score:"
+    love_say score
+    love_say "Passed:"
+    love_say passed
+    love_say "Mixed:"
+    love_say name
+    love_say score
+    love_say passed
 
-    lovereturn 0;
-}
+    love_return 0
+end

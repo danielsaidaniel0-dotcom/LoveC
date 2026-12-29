@@ -1,36 +1,30 @@
-lovefn main()
-{
-    int result = calculate(10, 20);
+love_fn main() -> int
+    result := calculate(10, 20)
+    reportResult(result)
+    love_return 0
+end
 
-    reportResult(result);
+love_fn calculate(a: int, b: int) -> int
+    sum := add(a, b)
+    love_return doubleNumber(sum)
+end
 
-    lovereturn 0;
-}
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
 
-lovefn calculate(int a, int b)
-{
-    int sum = add(a, b);
+love_fn doubleNumber(value: int) -> int
+    love_return value * 2
+end
 
-    lovereturn doubleNumber(sum);
-}
+love_fn reportResult(value: int) -> int
+    love_say "Final:"
+    love_say value
+    showStatus()
+    love_return 0
+end
 
-lovefn add(int a, int b)
-{
-    lovereturn a + b;
-}
-
-lovefn doubleNumber(int value)
-{
-    lovereturn value * 2;
-}
-
-lovefn reportResult(int value)
-{
-    loveprint("Final:", value);
-    showStatus();
-}
-
-lovefn showStatus()
-{
-    loveprint("Calculation complete!");
-}
+love_fn showStatus() -> int
+    love_say "Calculation complete!"
+    love_return 0
+end

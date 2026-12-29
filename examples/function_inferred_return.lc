@@ -1,9 +1,7 @@
-lovefn greet()
-{
-    lovereturn 123;
-}
+love_fn greet()
+    love_return 123
+end
 
-lovefn main()
-{
-    lovereturn 0;
-}
+love_fn main() -> int
+    love_return 0
+end

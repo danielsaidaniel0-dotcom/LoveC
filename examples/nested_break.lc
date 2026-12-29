@@ -1,24 +1,20 @@
-lovefn main()
-{
-    int outer = 1;
+love_fn main() -> int
+    outer: int := 1
 
-    lovewhile (outer <= 2)
-    {
-        int inner = 1;
+    love_while outer <= 2
+        inner: int := 1
 
-        lovewhile (inner <= 5)
-        {
-            loveif (inner == 3)
-            {
-                lovebreak;
-            }
+        love_while inner <= 5
+            ? inner == 3
+                love_break
+            end
 
-            loveprint(inner);
-            inner = inner + 1;
-        }
+            love_say inner
+            inner = inner + 1
+        end
 
-        outer = outer + 1;
-    }
+        outer = outer + 1
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

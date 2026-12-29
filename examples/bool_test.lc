@@ -1,18 +1,16 @@
-lovefn main()
-{
-    bool online = true;
-    bool busy = false;
+love_fn main() -> int
+    online: bool := true
+    busy: bool := false
 
-    loveprint(online);
-    loveprint(busy);
+    love_say online
+    love_say busy
 
-    busy = true;
-    loveprint(busy);
+    busy = true
+    love_say busy
 
-    loveif (online && busy)
-    {
-        loveprint("Both conditions are true");
-    }
+    ? online && busy
+        love_say "Both conditions are true"
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

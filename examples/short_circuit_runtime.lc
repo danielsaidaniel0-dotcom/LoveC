@@ -1,15 +1,12 @@
-lovefn main()
-{
-    loveif (1 == 1 || 1 / 0 == 0)
-    {
-        loveprint(500);
-    }
+love_fn main() -> int
+    ? 1 == 1 || 1 / 0 == 0
+        love_say 500
+    end
 
-    loveif (1 == 2 && 1 / 0 == 0)
-    {
-        loveprint(600);
-    }
+    ? 1 == 2 && 1 / 0 == 0
+        love_say 600
+    end
 
-    loveprint(700);
-    lovereturn 0;
-}
+    love_say 700
+    love_return 0
+end

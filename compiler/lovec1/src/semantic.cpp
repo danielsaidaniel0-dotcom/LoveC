@@ -118,6 +118,13 @@ void SemanticAnalyzer::collectFunctions(const Node& program) {
             continue;
         }
 
+        if (node.name == "main" && !node.parameters.empty()) {
+            report(
+                "'main' is the program entry point "
+                "and cannot declare parameters."
+            );
+        }
+
         if (functions.count(node.name)) {
             report("Duplicate function declaration: '" +
                    node.name + "'");

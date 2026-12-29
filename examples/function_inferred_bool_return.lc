@@ -1,0 +1,7 @@
+love_fn getNumber()
+    love_return true
+end
+
+love_fn main() -> int
+    love_return 0
+end

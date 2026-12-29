@@ -1,10 +1,8 @@
-lovefn add(int a, int b)
-{
-    lovereturn a + b;
-}
+love_fn add(a: int, b: int) -> int
+    love_return a + b
+end
 
-lovefn main()
-{
-    int result = add(10, 20, 30);
-    lovereturn 0;
-}
+love_fn main() -> int
+    result := add(10, 20, 30)
+    love_return 0
+end

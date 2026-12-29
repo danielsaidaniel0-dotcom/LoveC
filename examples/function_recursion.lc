@@ -1,30 +1,29 @@
-lovefn countdown(int n)
-{
-    loveprint("Count:", n);
+love_fn countdown(n: int) -> int
+    love_say "Count:"
+    love_say n
 
-    loveif (n > 0)
-    {
-        countdown(n - 1);
-    }
-}
+    ? n > 0
+        countdown(n - 1)
+    end
 
-lovefn factorial(int n)
-{
-    loveif (n <= 1)
-    {
-        lovereturn 1;
-    }
+    love_return 0
+end
 
-    lovereturn n * factorial(n - 1);
-}
+love_fn factorial(n: int) -> int
+    ? n <= 1
+        love_return 1
+    end
 
-lovefn main()
-{
-    countdown(3);
+    love_return n * factorial(n - 1)
+end
 
-    int result = factorial(5);
+love_fn main() -> int
+    countdown(3)
 
-    loveprint("Factorial:", result);
+    result := factorial(5)
 
-    lovereturn 0;
-}
+    love_say "Factorial:"
+    love_say result
+
+    love_return 0
+end

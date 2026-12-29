@@ -1,18 +1,15 @@
-lovefn main()
-{
-    int count = 0;
+love_fn main() -> int
+    count: int := 0
 
-    lovewhile (count < 5)
-    {
-        count = count + 1;
+    love_while count < 5
+        count = count + 1
 
-        loveif (count == 3)
-        {
-            lovecontinue;
-        }
+        ? count == 3
+            love_continue
+        end
 
-        loveprint(count);
-    }
+        love_say count
+    end
 
-    lovereturn 0;
-}
+    love_return 0
+end

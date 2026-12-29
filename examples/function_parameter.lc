@@ -1,10 +1,10 @@
-lovefn greet(int age)
-{
-    loveprint("Age:", age);
-}
+love_fn greet(age: int) -> int
+    love_say "Age:"
+    love_say age
+    love_return 0
+end
 
-lovefn main()
-{
-    greet(15);
-    lovereturn 0;
-}
+love_fn main() -> int
+    greet(15)
+    love_return 0
+end

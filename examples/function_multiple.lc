@@ -1,16 +1,15 @@
-lovefn main()
-{
-    second();
-    first();
-    lovereturn 0;
-}
+love_fn main() -> int
+    second()
+    first()
+    love_return 0
+end
 
-lovefn first()
-{
-    loveprint("First function");
-}
+love_fn first() -> int
+    love_say "First function"
+    love_return 0
+end
 
-lovefn second()
-{
-    loveprint("Second function");
-}
+love_fn second() -> int
+    love_say "Second function"
+    love_return 0
+end

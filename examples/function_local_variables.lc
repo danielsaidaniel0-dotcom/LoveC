@@ -1,24 +1,25 @@
-lovefn calculate(int input)
-{
-    int value = input;
-    int multiplier = 3;
+love_fn calculate(input: int) -> int
+    value: int := input
+    multiplier: int := 3
 
-    value = value + 5;
+    value = value + 5
+    result := value * multiplier
 
-    int result = value * multiplier;
+    love_say "Input:"
+    love_say input
+    love_say "Updated:"
+    love_say value
+    love_say "Result:"
+    love_say result
 
-    loveprint("Input:", input);
-    loveprint("Updated:", value);
-    loveprint("Result:", result);
+    love_return result
+end
 
-    lovereturn result;
-}
+love_fn main() -> int
+    answer := calculate(10)
 
-lovefn main()
-{
-    int answer = calculate(10);
+    love_say "Returned:"
+    love_say answer
 
-    loveprint("Returned:", answer);
-
-    lovereturn 0;
-}
+    love_return 0
+end

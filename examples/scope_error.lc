@@ -1,10 +1,8 @@
-lovefn main()
-{
-    loveif (1 == 1)
-    {
-        int secret = 123;
-    }
+love_fn main() -> int
+    ? true
+        secret := 123
+    end
 
-    loveprint(secret);
-    lovereturn 0;
-}
+    love_say secret
+    love_return 0
+end

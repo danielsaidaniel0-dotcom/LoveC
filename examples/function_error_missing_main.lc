@@ -1,4 +1,4 @@
-lovefn helper()
-{
-    loveprint("Helper");
-}
+love_fn helper() -> int
+    love_say "Helper"
+    love_return 0
+end
