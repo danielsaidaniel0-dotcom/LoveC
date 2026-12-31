@@ -112,6 +112,15 @@ ctest --test-dir compiler/lovec1/build --output-on-failure
 
 - [LoveC Language Reference](docs/LANGUAGE.md)
 
+## Support & Contact
+
+Need help with LoveC, found a bug, or have a question?
+
+- **Bug reports:** Open an issue on the LoveC GitHub repository.
+- **Questions & support:** Contact us at [danielsaidaniel@gmail.com](mailto:danielsaidaniel@gmail.com).
+
+We appreciate your feedback and contributions!
+
 ## License
 
 LoveC is licensed under the MIT License.
